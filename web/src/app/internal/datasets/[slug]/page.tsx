@@ -86,17 +86,32 @@ export default async function InternalDatasetDetailPage({
       {dataset.resources.length > 0 && (
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] mb-2">Resource ({dataset.resources.length})</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {dataset.resources.map((r, i) => (
-              <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3">
-                <span className={`inline-flex rounded-md px-1.5 py-0.5 text-[9px] font-bold text-white ${
-                  r.format === "XLSX" ? "bg-green-600" :
-                  r.format === "CSV" ? "bg-emerald-500" :
-                  r.format === "PDF" ? "bg-red-500" : "bg-blue-500"
-                }`}>{r.format}</span>
-                <span className="text-xs font-medium text-slate-700 truncate">{r.name}</span>
-              </div>
-            ))}
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {dataset.resources.map((r, i) => {
+              const hasValidUrl = Boolean(r.url && r.url !== "#" && !r.url.startsWith("/api/3/action/"));
+              return (
+                <div key={i} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`inline-flex shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold text-white ${
+                      r.format === "XLSX" ? "bg-green-600" :
+                      r.format === "CSV" ? "bg-emerald-500" :
+                      r.format === "PDF" ? "bg-red-500" : "bg-blue-500"
+                    }`}>{r.format}</span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-800 truncate m-0">{r.name}</p>
+                      {r.sizeLabel && <p className="text-[11px] text-slate-400 m-0">{r.sizeLabel}</p>}
+                    </div>
+                  </div>
+                  {hasValidUrl && (
+                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-[11px] shrink-0 rounded-full">
+                      <a href={r.url} target="_blank" rel="noopener noreferrer">
+                        Unduh
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -195,25 +210,13 @@ export default async function InternalDatasetDetailPage({
   ) : null;
 
   const notesContent = (
-    <div className={cn("grid gap-6 items-start", session.role !== "produsen" ? "md:grid-cols-3" : "grid-cols-1")}>
-      <div className={session.role !== "produsen" ? "md:col-span-2" : "col-span-1"}>
-        <DatasetNotesSection
-          slug={dataset.slug}
-          notes={dataset.notes || []}
-          session={session}
-          organizationId={dataset.organizationId}
-          readOnly={session.role === "produsen"}
-        />
-      </div>
-      {session.role !== "produsen" && (
-        <div className="md:col-span-1">
-          <InternalWorkflowActions 
-            dataset={dataset} 
-            session={session} 
-          />
-        </div>
-      )}
-    </div>
+    <DatasetNotesSection
+      slug={dataset.slug}
+      notes={dataset.notes || []}
+      session={session}
+      organizationId={dataset.organizationId}
+      readOnly={session.role === "produsen"}
+    />
   );
 
   const activityContent = (
@@ -226,26 +229,23 @@ export default async function InternalDatasetDetailPage({
     <InternalShell session={session} activeKey="datasets">
       <InternalPageHeader
         title={dataset.title}
-        description={dataset.reviewSummary}
+        description={`Dikelola oleh ${dataset.organization} • Diperbarui ${formatIndonesianDate(dataset.lastUpdated)}`}
         badges={
           <>
             <InternalStatusBadge status={dataset.status} />
-            <Badge variant="outline">Quality {validateDatasetQuality(dataset as unknown as PortalDataset).score}%</Badge>
+            <Badge variant="outline">Skor Kualitas {validateDatasetQuality(dataset as unknown as PortalDataset).score}%</Badge>
           </>
         }
         actions={
-          <>
-            {session.role === "produsen" && (
-              <InternalWorkflowActions dataset={dataset} session={session} variant="inline" />
-            )}
-            {dataset.status === "Published" ? (
-              <Button asChild variant="secondary" className="rounded-full px-5">
-                <Link href={`/dataset/${dataset.slug}`}>Buka Halaman Publik</Link>
-              </Button>
-            ) : null}
-          </>
+          dataset.status === "Published" ? (
+            <Button asChild variant="secondary" className="rounded-full px-5">
+              <Link href={`/dataset/${dataset.slug}`}>Buka Halaman Publik</Link>
+            </Button>
+          ) : undefined
         }
       />
+
+      <InternalWorkflowActions dataset={dataset} session={session} variant="banner" />
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className="internal-surface border-transparent p-5 shadow-none">

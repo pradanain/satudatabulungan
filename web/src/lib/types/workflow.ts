@@ -63,10 +63,10 @@ export function isDatasetStatus(value: string): value is DatasetStatus {
 /** Indonesian UI label for each dataset status */
 export const datasetStatusLabel: Record<DatasetStatus, string> = {
   Draft: "Draft",
-  Submitted: "Diajukan ke Walidata",
-  "Under Review": "Pemeriksaan Walidata",
+  Submitted: "Submitted",
+  "Under Review": "Submitted",
   "Need Revision": "Perlu Revisi",
-  Approved: "Layak Publikasi",
+  Approved: "Submitted",
   Published: "Dipublikasikan",
   Archived: "Diarsipkan",
 };

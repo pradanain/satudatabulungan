@@ -1,38 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Eye } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Database,
+  FileCheck2,
+  ImageIcon,
+  Newspaper,
+  RotateCcw,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { InternalStatusBadge } from "@/components/internal/internal-status-badge";
-import type { InternalRole } from "@/lib/types/internal";
-import type { WorkflowItem } from "@/lib/types/workflow";
+import type { DatasetStatus } from "@/lib/types/dataset";
+import type { DatasetNote, InternalRole } from "@/lib/types/internal";
 import { formatIndonesianDate } from "@/lib/utils/formatters";
 import { cn } from "@/lib/utils/cn";
 import { ClientDataTable, type ColumnDef } from "@/components/internal/client-data-table";
 
+export type ApprovalItemKind = "dataset" | "digital_publication" | "news" | "infographic";
+
+export type ApprovalQueueItem = {
+  id: string;
+  slug: string;
+  kind: ApprovalItemKind;
+  href: string;
+  title: string;
+  organization: string;
+  status: DatasetStatus;
+  lastUpdated: string;
+  resourceCount: number;
+  notes?: DatasetNote[];
+};
+
 type InternalReviewBoardProps = {
-  items: WorkflowItem[];
+  items: ApprovalQueueItem[];
   role: InternalRole;
+};
+
+const KIND_META: Record<
+  ApprovalItemKind,
+  { label: string; badgeClass: string; icon: typeof Database }
+> = {
+  dataset: {
+    label: "Dataset",
+    badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+    icon: Database,
+  },
+  digital_publication: {
+    label: "Buku Digital",
+    badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    icon: BookOpen,
+  },
+  news: {
+    label: "Berita",
+    badgeClass: "bg-teal-50 text-teal-700 border-teal-200",
+    icon: Newspaper,
+  },
+  infographic: {
+    label: "Infografis",
+    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
+    icon: ImageIcon,
+  },
 };
 
 const getTabsForRole = (role: InternalRole) => {
   const baseTabs = [
-    { id: "semua", label: "Semua", statuses: [] as string[] },
-    { id: "submitted", label: "Diajukan", statuses: ["Submitted"] },
-    { id: "under-review", label: "Pemeriksaan", statuses: ["Under Review"] },
+    { id: "pending", label: "Submitted", statuses: ["Submitted", "Under Review", "Approved"] },
     { id: "need-revision", label: "Perlu Revisi", statuses: ["Need Revision"] },
-    { id: "approved", label: "Layak Publikasi", statuses: ["Approved"] },
     { id: "published", label: "Dipublikasikan", statuses: ["Published"] },
+    { id: "semua", label: "Semua", statuses: [] as string[] },
   ];
 
   if (role === "produsen") {
     return [
-      baseTabs[0],
+      { id: "semua", label: "Semua", statuses: [] as string[] },
       { id: "draft", label: "Draft", statuses: ["Draft"] },
-      ...baseTabs.slice(1),
+      { id: "pending", label: "Submitted", statuses: ["Submitted", "Under Review", "Approved"] },
+      { id: "need-revision", label: "Perlu Revisi", statuses: ["Need Revision"] },
+      { id: "published", label: "Dipublikasikan", statuses: ["Published"] },
     ];
   }
 
@@ -40,25 +91,71 @@ const getTabsForRole = (role: InternalRole) => {
 };
 
 export function InternalReviewBoard({ items, role }: InternalReviewBoardProps) {
-  const [activeTab, setActiveTab] = useState("semua");
-  
-  const TABS = getTabsForRole(role);
-  const activeTabDef = TABS.find(t => t.id === activeTab) || TABS[0];
-  
-  const filteredItems = items.filter(item => {
-    if (activeTabDef.statuses.length > 0 && !activeTabDef.statuses.includes(item.status)) return false;
-    return true;
-  });
+  const TABS = useMemo(() => getTabsForRole(role), [role]);
+  const [activeTab, setActiveTab] = useState<string>(role === "produsen" ? "semua" : "pending");
+  const [activeKind, setActiveKind] = useState<"all" | ApprovalItemKind>("all");
 
-  const columns: ColumnDef<WorkflowItem>[] = [
+  const kindFiltered = useMemo(() => {
+    if (activeKind === "all") return items;
+    return items.filter((item) => item.kind === activeKind);
+  }, [items, activeKind]);
+
+  const counts = useMemo(() => {
+    const pending = kindFiltered.filter(
+      (i) => i.status === "Submitted" || i.status === "Under Review" || i.status === "Approved"
+    ).length;
+    const needRevision = kindFiltered.filter((i) => i.status === "Need Revision").length;
+    const published = kindFiltered.filter((i) => i.status === "Published").length;
+    return { pending, needRevision, published, total: kindFiltered.length };
+  }, [kindFiltered]);
+
+  const kindCounts = useMemo(() => {
+    return {
+      all: items.length,
+      dataset: items.filter((i) => i.kind === "dataset").length,
+      digital_publication: items.filter((i) => i.kind === "digital_publication").length,
+      news: items.filter((i) => i.kind === "news").length,
+      infographic: items.filter((i) => i.kind === "infographic").length,
+    };
+  }, [items]);
+
+  const activeTabDef = TABS.find((t) => t.id === activeTab) || TABS[0];
+
+  const filteredItems = useMemo(() => {
+    return kindFiltered.filter((item) => {
+      if (activeTabDef.statuses.length > 0 && !activeTabDef.statuses.includes(item.status)) {
+        return false;
+      }
+      return true;
+    });
+  }, [kindFiltered, activeTabDef]);
+
+  const columns: ColumnDef<ApprovalQueueItem>[] = [
+    {
+      key: "kind",
+      header: "Jenis",
+      render: (item) => {
+        const meta = KIND_META[item.kind];
+        const Icon = meta.icon;
+        return (
+          <Badge
+            variant="outline"
+            className={cn("inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 whitespace-nowrap", meta.badgeClass)}
+          >
+            <Icon className="size-3" />
+            {meta.label}
+          </Badge>
+        );
+      },
+    },
     {
       key: "title",
-      header: "Dataset",
+      header: "Judul Konten / Dataset",
       render: (item) => (
-        <div className="min-w-[280px] py-1">
+        <div className="min-w-[260px] py-1">
           <Link
-            href={`/internal/datasets/${item.slug}`}
-            className="font-bold text-[var(--color-text)] hover:text-[var(--color-primary)] text-left hover:underline transition-all block"
+            href={item.href}
+            className="font-bold text-[var(--color-text)] hover:text-[var(--color-primary)] text-left hover:underline transition-all block leading-snug"
           >
             {item.title}
           </Link>
@@ -77,57 +174,18 @@ export function InternalReviewBoard({ items, role }: InternalReviewBoardProps) {
     },
     {
       key: "resourceCount",
-      header: "Resource",
+      header: "Berkas",
       render: (item) => (
-        <div className="whitespace-nowrap font-semibold text-slate-700">
-          {item.resourceCount} File
+        <div className="whitespace-nowrap text-xs font-semibold text-slate-600">
+          {item.resourceCount > 0 ? `${item.resourceCount} File` : "-"}
         </div>
       ),
     },
     {
-      key: "notes",
-      header: "Catatan",
-      render: (item) => {
-        const hasPembina = item.notes?.some(n => n.type === "pembina_recommendation");
-        const hasSekretariat = item.notes?.some(n => n.type === "sekretariat_monitoring");
-        const hasWalidata = item.notes?.some(n => n.type === "walidata_review");
-        const hasUnresolved = item.notes?.some(n => !n.isResolved);
-
-        if (!hasPembina && !hasSekretariat && !hasWalidata) {
-          return <span className="text-xs text-[var(--color-muted)]">-</span>;
-        }
-
-        return (
-          <div className="flex flex-wrap gap-1.5 max-w-[220px]">
-            {hasPembina && (
-              <Badge variant="outline" className="text-[10px] bg-purple-50 text-purple-700 border-purple-200 py-0 px-2 font-semibold">
-                Pembina
-              </Badge>
-            )}
-            {hasSekretariat && (
-              <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-200 py-0 px-2 font-semibold">
-                Sekretariat
-              </Badge>
-            )}
-            {hasWalidata && (
-              <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 border-amber-200 py-0 px-2 font-semibold">
-                Walidata
-              </Badge>
-            )}
-            {hasUnresolved && (
-              <Badge className="text-[10px] bg-red-100 text-red-800 border-red-200 py-0 px-2 font-extrabold animate-pulse">
-                Ada Tindak Lanjut
-              </Badge>
-            )}
-          </div>
-        );
-      },
-    },
-    {
       key: "lastUpdated",
-      header: "Tanggal Masuk",
+      header: "Diperbarui",
       render: (item) => (
-        <div className="whitespace-nowrap text-[var(--color-muted)] font-medium">
+        <div className="whitespace-nowrap text-xs text-[var(--color-muted)] font-medium">
           {formatIndonesianDate(item.lastUpdated)}
         </div>
       ),
@@ -137,51 +195,211 @@ export function InternalReviewBoard({ items, role }: InternalReviewBoardProps) {
       header: "Aksi",
       sortable: false,
       className: "text-right",
-      render: (item) => (
-        <Button
-          asChild
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-slate-500 hover:text-[var(--color-primary)] hover:bg-[var(--color-surface-soft)] transition-colors"
-          title="Review Detail"
-        >
-          <Link href={`/internal/datasets/${item.slug}`}>
-            <Eye className="size-4" />
-          </Link>
-        </Button>
-      ),
+      render: (item) => {
+        const isActionableByReviewer =
+          role !== "produsen" &&
+          (item.status === "Submitted" || item.status === "Under Review" || item.status === "Approved");
+        const isActionableByProdusen =
+          role === "produsen" && (item.status === "Draft" || item.status === "Need Revision");
+
+        if (isActionableByReviewer) {
+          return (
+            <Button
+              asChild
+              size="sm"
+              className="h-8 rounded-full px-3.5 text-xs font-semibold bg-[var(--color-primary)] hover:bg-[#8f1717] text-white shadow-sm gap-1.5"
+            >
+              <Link href={item.href}>
+                Periksa
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          );
+        }
+
+        if (isActionableByProdusen) {
+          return (
+            <Button
+              asChild
+              size="sm"
+              className="h-8 rounded-full px-3.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm gap-1.5"
+            >
+              <Link href={item.href}>
+                Lanjutkan
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          );
+        }
+
+        return (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-full px-3.5 text-xs font-semibold text-slate-600 hover:text-[var(--color-primary)] hover:border-[var(--color-primary)] gap-1.5"
+          >
+            <Link href={item.href}>
+              Lihat Detail
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </Button>
+        );
+      },
     },
   ];
 
+  const kpiCards = [
+    {
+      id: "pending",
+      label: "Submitted",
+      value: counts.pending,
+      icon: Clock,
+      accent: "text-blue-700 bg-blue-50 border-blue-200",
+      iconBg: "bg-blue-100 text-blue-700",
+    },
+    {
+      id: "need-revision",
+      label: "Perlu Revisi",
+      value: counts.needRevision,
+      icon: RotateCcw,
+      accent: "text-amber-700 bg-amber-50 border-amber-200",
+      iconBg: "bg-amber-100 text-amber-700",
+    },
+    {
+      id: "published",
+      label: "Dipublikasikan",
+      value: counts.published,
+      icon: CheckCircle2,
+      accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
+      iconBg: "bg-emerald-100 text-emerald-700",
+    },
+    {
+      id: "semua",
+      label: "Total Data",
+      value: counts.total,
+      icon: FileCheck2,
+      accent: "text-slate-700 bg-slate-50 border-slate-200",
+      iconBg: "bg-slate-100 text-slate-700",
+    },
+  ];
+
+  const kindOptions: { id: "all" | ApprovalItemKind; label: string; count: number }[] = [
+    { id: "all", label: "Semua Jenis", count: kindCounts.all },
+    { id: "dataset", label: "Dataset", count: kindCounts.dataset },
+    { id: "digital_publication", label: "Buku Digital", count: kindCounts.digital_publication },
+    { id: "news", label: "Berita", count: kindCounts.news },
+    { id: "infographic", label: "Infografis", count: kindCounts.infographic },
+  ];
+
   return (
-    <div className="grid gap-6">
-      <div className="flex border-b border-[var(--color-border)] overflow-x-auto hide-scrollbar">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "px-5 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors",
-              activeTab === tab.id 
-                ? "border-[var(--color-primary)] text-[var(--color-primary)]" 
-                : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)] hover:border-[var(--color-border)]"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+    <div className="grid gap-5">
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          const isSelected = activeTab === card.id;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              onClick={() => setActiveTab(card.id)}
+              className={cn(
+                "text-left rounded-2xl border p-4 transition-all bg-white hover:shadow-md cursor-pointer",
+                isSelected
+                  ? "border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/15 shadow-sm"
+                  : "border-[var(--color-border)]"
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--color-muted)]">{card.label}</span>
+                <span className={cn("flex h-8 w-8 items-center justify-center rounded-xl", card.iconBg)}>
+                  <Icon className="size-4" />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-bold text-[var(--color-text)]">{card.value}</p>
+            </button>
+          );
+        })}
       </div>
 
+      {/* Category Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {kindOptions.map((opt) => {
+          const isActive = activeKind === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setActiveKind(opt.id)}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold border transition-all cursor-pointer",
+                isActive
+                  ? "bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-sm"
+                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+              )}
+            >
+              <span>{opt.label}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                  isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                )}
+              >
+                {opt.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Status Tabs + Table */}
       <Card className="shadow-sm border-[var(--color-border)] overflow-hidden bg-white">
+        <div className="flex border-b border-[var(--color-border)] overflow-x-auto hide-scrollbar px-2 bg-slate-50/50">
+          {TABS.map((tab) => {
+            const tabCount =
+              tab.statuses.length === 0
+                ? kindFiltered.length
+                : kindFiltered.filter((i) => tab.statuses.includes(i.status)).length;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer",
+                  isActive
+                    ? "border-[var(--color-primary)] text-[var(--color-primary)]"
+                    : "border-transparent text-[var(--color-muted)] hover:text-[var(--color-text)]"
+                )}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-bold",
+                    isActive
+                      ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+                      : "bg-slate-200/70 text-slate-600"
+                  )}
+                >
+                  {tabCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <ClientDataTable
           data={filteredItems}
           columns={columns}
           searchable={true}
           searchFn={(item, query) =>
             item.title.toLowerCase().includes(query.toLowerCase()) ||
-            item.organization.toLowerCase().includes(query.toLowerCase())
+            item.organization.toLowerCase().includes(query.toLowerCase()) ||
+            KIND_META[item.kind].label.toLowerCase().includes(query.toLowerCase())
           }
-          emptyMessage="Tidak ada antrean review ditemukan."
+          emptyMessage="Tidak ada item pada filter ini."
         />
       </Card>
     </div>

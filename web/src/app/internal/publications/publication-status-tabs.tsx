@@ -37,19 +37,19 @@ const TAB_CONFIG: {
   },
   {
     key: "diajukan",
-    label: "Diajukan",
-    colorClass: "text-amber-600",
-    activeBg: "bg-white shadow-sm border-b-2 border-amber-500 text-amber-700",
-  },
-  {
-    key: "diperiksa",
-    label: "Diperiksa",
+    label: "Submitted",
     colorClass: "text-blue-600",
     activeBg: "bg-white shadow-sm border-b-2 border-blue-500 text-blue-700",
   },
   {
+    key: "diperiksa",
+    label: "Perlu Revisi",
+    colorClass: "text-amber-600",
+    activeBg: "bg-white shadow-sm border-b-2 border-amber-500 text-amber-700",
+  },
+  {
     key: "published",
-    label: "Published",
+    label: "Dipublikasikan",
     colorClass: "text-emerald-600",
     activeBg: "bg-white shadow-sm border-b-2 border-emerald-500 text-emerald-700",
   },
@@ -114,9 +114,9 @@ export function PublicationStatusTabs({
 export function mapStatusToTab(status: string): PublicationStatusTab {
   const s = status.toLowerCase().trim();
   if (s === "draft") return "draft";
-  if (s === "submitted" || s === "diajukan") return "diajukan";
-  if (s === "under review" || s === "approved" || s === "need revision") return "diperiksa";
-  if (s === "published") return "published";
+  if (s === "submitted" || s === "diajukan" || s === "under review" || s === "approved") return "diajukan";
+  if (s === "need revision" || s === "perlu revisi") return "diperiksa";
+  if (s === "published" || s === "dipublikasikan") return "published";
   return "semua";
 }
 

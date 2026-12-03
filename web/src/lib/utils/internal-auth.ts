@@ -235,9 +235,9 @@ const DEFAULT_DEV_INTERNAL_SESSION_SECRET = "satudata-dev-internal-session-secre
 export const internalNavLabels: Record<InternalNavKey, string> = {
   dashboard: "Dashboard",
   datasets: "Dataset",
-  review: "Verifikasi Data",
+  review: "Approval",
   monitoring: "Monitoring",
-  users: "Users",
+  users: "Pengguna",
   archive: "Arsip Dataset",
   organizations: "OPD",
   topics: "Topik Dataset",

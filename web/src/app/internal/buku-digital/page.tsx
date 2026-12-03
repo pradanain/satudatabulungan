@@ -43,10 +43,18 @@ export default async function InternalBukuDigitalPage({ searchParams }: PageProp
   }
 
   const allBooks = rawBooks.map(mapPortalDatasetToPublication);
+  const normalizeOrg = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const sessionOrgNorm = normalizeOrg(session.organizationName || "");
   const allFiltered =
     hasPermission(session, "content.view_all")
       ? allBooks
-      : allBooks.filter((pub) => pub.organizationId === session.organizationId || pub.createdByUserId === session.username);
+      : allBooks.filter((pub) => {
+          if (pub.organizationId === session.organizationId || pub.createdByUserId === session.username) {
+            return true;
+          }
+          const pubOrgNorm = normalizeOrg(pub.organizationName || "");
+          return Boolean(sessionOrgNorm && pubOrgNorm && (pubOrgNorm.includes(sessionOrgNorm) || sessionOrgNorm.includes(pubOrgNorm)));
+        });
 
   const tabCounts = countByTab(allFiltered);
   const publications = filterByTab(allFiltered, activeTab);

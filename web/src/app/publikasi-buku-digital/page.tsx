@@ -18,7 +18,7 @@ export const metadata: Metadata = buildPageMetadata({
   keywords: ["buku digital", "publikasi dokumen", "dokumen data Bulungan"],
 });
 
-export const revalidate = 21_600;
+export const dynamic = "force-dynamic";
 
 type PublikasiBukuDigitalPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

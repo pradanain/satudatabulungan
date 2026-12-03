@@ -55,12 +55,7 @@ export function InternalDatasetDetailTabs({
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  let visibleTabs = allTabs.map(tab => {
-    if (tab.key === "notes" && (role === "walidata" || role === "sekretariat" || role === "pembina")) {
-      return { ...tab, label: "Verifikasi & Approval" };
-    }
-    return tab;
-  });
+  let visibleTabs = [...allTabs];
 
   if (!geospatialContent) {
     visibleTabs = visibleTabs.filter((t) => t.key !== "geospatial");

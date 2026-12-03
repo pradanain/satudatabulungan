@@ -106,6 +106,7 @@ services:
       CKAN_SYSADMIN_NAME: ${CKAN_SYSADMIN_NAME:-admin}
       CKAN_SYSADMIN_PASSWORD: ${CKAN_SYSADMIN_PASSWORD:?CKAN_SYSADMIN_PASSWORD wajib diisi}
       CKAN_SYSADMIN_EMAIL: ${CKAN_SYSADMIN_EMAIL:-admin@bulungan.go.id}
+      UWSGI_OPTS: "--plugin python3,http --socket /tmp/uwsgi.sock --wsgi-file /srv/app/wsgi.py --module wsgi:application --http [::]:5000 --master --enable-threads --lazy-apps -p 2 -L -b 32768 --vacuum --harakiri 60"
     # ports:
     #   - "5000:5000" # Tutup akses langsung, lewat Nginx saja
     volumes:

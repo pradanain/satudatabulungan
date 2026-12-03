@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import {
   updateCkanPublication,
   getCkanPublicationBySlug,
@@ -244,6 +245,15 @@ export async function PATCH(
     }
 
     const result = await updateCkanPublication(slug, { status: newStatus });
+
+    revalidatePath("/publikasi");
+    revalidatePath("/publikasi-buku-digital");
+    revalidatePath("/publikasi-berita");
+    revalidatePath("/publikasi/infografis");
+    revalidatePath("/internal/workflow");
+    revalidatePath("/internal/buku-digital");
+    revalidatePath("/internal/berita");
+    revalidatePath("/internal/infografis");
 
     return NextResponse.json({
       success: true,

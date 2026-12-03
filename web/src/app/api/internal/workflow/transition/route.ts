@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { persistWorkflowTransition } from "@/lib/services/workflow-persistence";
 import { canTransition, isDatasetStatus } from "@/lib/types/workflow";
 import { inferInternalApiErrorStatus } from "@/lib/utils/internal-api-response";
@@ -71,6 +72,13 @@ export async function POST(request: Request) {
       session,
       reviewNote: sanitizeStoredText(payload.reviewNote?.trim() ?? "") || undefined,
     });
+
+    revalidatePath("/");
+    revalidatePath("/dataset");
+    revalidatePath(`/dataset/${slug}`);
+    revalidatePath("/internal/workflow");
+    revalidatePath("/internal/datasets");
+    revalidatePath(`/internal/datasets/${slug}`);
 
     return NextResponse.json({
       success: true,
