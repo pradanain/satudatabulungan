@@ -9,8 +9,6 @@ import {
   Bell,
   BookOpen,
   Building2,
-  ChevronDown,
-  ChevronLeft,
   ChevronRight,
   CircleHelp,
   ClipboardCheck,
@@ -25,12 +23,9 @@ import {
   Tags,
   UserCircle2,
   Users,
-  X,
-  ExternalLink,
 } from "lucide-react";
 import { InternalLogoutButton } from "@/components/internal/internal-logout-button";
 import { InternalNotificationPopover } from "@/components/internal/internal-notification-popover";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { InternalNavKey, InternalSession } from "@/lib/types/internal";
 import {

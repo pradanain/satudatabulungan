@@ -21,6 +21,26 @@ function getCkanBaseCandidates(): URL[] {
   return parsed;
 }
 
+function isAllowedResourcePathname(pathname: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+
+  if (decoded.includes("..") || decoded.includes("\\") || decoded.includes("\0")) {
+    return false;
+  }
+
+  // Hanya izinkan path unduhan resource CKAN atau penyimpanan berkas yang sah
+  return (
+    /^\/dataset\/[^/]+\/resource\/[^/]+\/download\/.+/.test(decoded) ||
+    decoded.startsWith("/storage/") ||
+    decoded.startsWith("/uploads/")
+  );
+}
+
 function resolveTargetUrl(rawUrl: string): URL | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
@@ -42,6 +62,10 @@ function resolveTargetUrl(rawUrl: string): URL | null {
 
       // Jika host adalah CKAN (publik/internal) atau localhost/127.0.0.1 bawaan CKAN lokal
       if (allowedHosts.has(host) || host.includes("localhost") || host.includes("127.0.0.1")) {
+        if (!isAllowedResourcePathname(absolute.pathname)) {
+          return null;
+        }
+
         // Tulis ulang (rewrite) agar selalu fetch ke internalBase untuk menghindari masalah NAT/DNS
         return new URL(absolute.pathname + absolute.search, internalBase);
       }
@@ -54,7 +78,12 @@ function resolveTargetUrl(rawUrl: string): URL | null {
   }
 
   const relativePath = trimmed.startsWith("/") ? trimmed : `/${trimmed.replace(/^\.?\/+/, "")}`;
-  return new URL(relativePath, internalBase);
+  const resolved = new URL(relativePath, internalBase);
+  if (!isAllowedResourcePathname(resolved.pathname)) {
+    return null;
+  }
+
+  return resolved;
 }
 
 function sanitizeFilename(name: string | null): string {

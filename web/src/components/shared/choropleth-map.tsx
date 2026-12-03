@@ -16,7 +16,6 @@ import {
   getGeoRegionName,
   getChoroplethColor,
   formatNumber,
-  formatMetricLabel,
 } from "@/lib/utils/dataset-schema";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -140,7 +139,7 @@ export default function ChoroplethMap({
         const res = await fetch("/geo/bulungan-kecamatan.geojson");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         geojson = await res.json();
-      } catch (err) {
+      } catch {
         if (!cancelled) {
           setStatus("error");
           setErrorMsg("Data batas wilayah belum tersedia.");

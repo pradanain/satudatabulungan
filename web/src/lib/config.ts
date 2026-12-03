@@ -1,4 +1,4 @@
-﻿type DataSourceMode = "mock" | "ckan";
+type DataSourceMode = "mock" | "ckan";
 
 export interface RuntimeConfig {
   portalName: string;
@@ -11,8 +11,8 @@ export function getRuntimeConfig(): RuntimeConfig {
   const mode = (process.env.DATA_SOURCE_MODE ?? "mock").toLowerCase();
   const dataSourceMode: DataSourceMode = mode === "ckan" ? "ckan" : "mock";
   const ckanBaseUrl =
-    process.env.NEXT_PUBLIC_CKAN_BASE_URL ??
     process.env.CKAN_BASE_URL ??
+    process.env.NEXT_PUBLIC_CKAN_BASE_URL ??
     "http://localhost:5000";
 
   return {

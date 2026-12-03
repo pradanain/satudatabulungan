@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { Activity, AlertTriangle, ArrowRight, CheckCircle2, ClipboardCheck, Database, FileText, Inbox } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardCheck, Database, FileText, Inbox } from "lucide-react";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
-import { InternalStatusBadge } from "@/components/internal/internal-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getDashboard, getDatasets } from "@/lib/services/ckan-portal-api";
+import { getDatasets } from "@/lib/services/ckan-portal-api";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { hasPermission } from "@/lib/utils/internal-auth";
 
@@ -14,16 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function InternalDashboardPage() {
   const session = await requireInternalSession("dashboard");
-  const [dashboard, datasets] = await Promise.all([
-    getDashboard(session).catch(() => ({
-      visibleDatasetCount: 0,
-      publishedCount: 0,
-      reviewQueueCount: 0,
-      organizationCount: 0,
-      contentCounts: { dataset: 0, infografis: 0, publikasi: 0 },
-    })),
-    getDatasets({ contentType: "dataset" }).catch(() => []),
-  ]);
+  const datasets = await getDatasets({ contentType: "dataset" }).catch(() => []);
 
   const scopedDatasets =
     hasPermission(session, "dataset.view_all")

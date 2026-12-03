@@ -25,7 +25,10 @@ export function InternalLogoutButton({ className, variant = "secondary", iconOnl
       method: "POST",
     });
 
-    window.location.href = "/internal";
+    startTransition(() => {
+      router.replace("/internal");
+      router.refresh();
+    });
   }
 
   return (

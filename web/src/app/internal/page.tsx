@@ -1,11 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { InternalLoginForm } from "@/components/internal/internal-login-form";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { getOptionalInternalSession } from "@/lib/utils/internal-auth-server";
-import { internalRoleLabels } from "@/lib/utils/internal-auth";
 
 export default async function InternalLandingPage() {
   const session = await getOptionalInternalSession();

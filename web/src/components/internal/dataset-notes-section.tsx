@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MessageSquare, Check, AlertCircle, Calendar, User, Shield, Info, CornerDownRight, CheckCircle2 } from "lucide-react";
+import { MessageSquare, Check, Calendar, User } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { DatasetNote, DatasetNoteCategory, DatasetNoteType, InternalRole, InternalSession } from "@/lib/types/internal";
+import type { DatasetNote, DatasetNoteCategory, DatasetNoteType, InternalSession } from "@/lib/types/internal";
 import { formatIndonesianDate } from "@/lib/utils/formatters";
 import { hasPermission } from "@/lib/utils/internal-auth";
 

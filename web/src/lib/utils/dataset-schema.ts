@@ -7,12 +7,6 @@
 
 // ─── Kolom yang dikenali ─────────────────────────────────────────────────────
 
-const REGION_KEYS = new Set([
-  "kode_wilayah", "kode_kecamatan", "kode_desa", "kode_bps", "idkec",
-  "nama_wilayah", "nama_kecamatan", "nama_desa", "wilayah", "kecamatan",
-  "desa", "area",
-]);
-
 const REGION_CODE_KEYS = new Set([
   "kode_wilayah", "kode_kecamatan", "kode_desa", "kode_bps", "idkec",
 ]);

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SlidersHorizontal, AlertTriangle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { SlidersHorizontal } from "lucide-react";
 import type { DatasetFilterOptions, DatasetFilters } from "@/lib/types/dataset";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,13 +33,15 @@ function FilterForm({
   pageSize,
   compact = false,
 }: FilterPanelProps & { compact?: boolean }) {
+  const router = useRouter();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [topic, setTopic] = useState(activeFilters.topic || "");
   const [organization, setOrganization] = useState(activeFilters.organization || "");
   const [year, setYear] = useState(activeFilters.year || "");
 
   function handleReset() {
-    window.location.href = "/dataset";
+    setShowResetConfirm(false);
+    router.push("/dataset");
   }
 
   return (

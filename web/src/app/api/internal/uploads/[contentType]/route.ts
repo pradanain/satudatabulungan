@@ -95,6 +95,25 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Organisasi pemilik tidak ditemukan." }, { status: 400 });
     }
 
+    const canDirectPublish =
+      normalizedType === "dataset"
+        ? hasPermission(session, "dataset.publish")
+        : hasPermission(session, "content.publish") || hasPermission(session, "content.manage_all");
+
+    const requestedStatus = sanitizeStoredText(payload.status?.trim() || "");
+    if (requestedStatus.toLowerCase() === "published" && !canDirectPublish) {
+      return NextResponse.json(
+        { success: false, error: "Anda tidak memiliki izin untuk menerbitkan konten secara langsung." },
+        { status: 403 },
+      );
+    }
+
+    const effectiveStatus = canDirectPublish
+      ? requestedStatus || "Published"
+      : requestedStatus && requestedStatus.toLowerCase() !== "published"
+        ? requestedStatus
+        : "Draft";
+
     const extras = {
       content_type: normalizedType,
       topik: sanitizeStoredText(payload.topic?.trim() || "") || "Umum",
@@ -104,7 +123,7 @@ export async function POST(
         sanitizeStoredText(payload.year?.trim() || "") ||
         new Date().getFullYear().toString(),
       frekuensi_pembaruan: sanitizeStoredText(payload.frequency?.trim() || "") || "Tahunan",
-      status: sanitizeStoredText(payload.status?.trim() || "") || "Published",
+      status: effectiveStatus,
       uploaded_by: session.username,
       uploaded_by_role: session.role,
     };

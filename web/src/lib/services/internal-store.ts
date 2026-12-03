@@ -1,7 +1,7 @@
 import "server-only";
 
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { getRolePermissions, hasPermission, normalizeInternalRole } from "@/lib/utils/internal-auth";
 import { dirname } from "node:path";
 import opdDirectory from "@/lib/data/opd-directory.json";
@@ -32,7 +32,7 @@ import type {
   DatasetNoteCategory,
   InternalPublication,
 } from "@/lib/types/internal";
-import { canTransition, normalizeDatasetStatus, getStatusLabel, type WorkflowItem } from "@/lib/types/workflow";
+import { canTransition, normalizeDatasetStatus, type WorkflowItem } from "@/lib/types/workflow";
 import { sanitizeStoredText } from "@/lib/utils/input-sanitizer";
 import { resolveLocalStorePath } from "@/lib/utils/local-store-path";
 
@@ -53,38 +53,6 @@ function getBootstrapPassword(): string {
 
   return DEFAULT_DEV_INTERNAL_PASSWORD;
 }
-
-type WorkflowOverrideEntry = {
-  status: Dataset["status"];
-  updatedAt: string;
-  reviewNote?: string;
-};
-
-type WorkflowOverrides = Record<string, WorkflowOverrideEntry>;
-
-type LegacyWorkflowEvent = {
-  slug: string;
-  actor: string;
-  at: string;
-  fromStatus: string;
-  toStatus: Dataset["status"];
-  persistedTo: "ckan" | "mock-api";
-  reviewNote?: string;
-};
-
-type LegacyWorkflowTrail = Record<string, LegacyWorkflowEvent[]>;
-
-type LegacyDraftEntry = {
-  id: string;
-  slug: string;
-  title: string;
-  organization: string;
-  status: Dataset["status"];
-  lastUpdated: string;
-  resourceCount: number;
-};
-
-type LegacyDrafts = Record<string, LegacyDraftEntry>;
 
 function getLocalPath(filename: string): string {
   return resolveLocalStorePath(filename, "internal-portal-store");
@@ -189,7 +157,7 @@ function buildOrganizations(): InternalOrganization[] {
   
   const mapped = entries
     .filter(hasOpdName)
-    .map((entry, index) => {
+    .map((entry) => {
       const name = entry.name.trim();
       let slug = slugify(name);
       
@@ -359,152 +327,6 @@ function buildUsers(): InternalUser[] {
   return [...baseUsers, ...produsenUsers];
 }
 
-function buildBaseWorkflow(
-  slug: string,
-  actor: string,
-  actorName: string,
-  actorRole: InternalRole,
-  toStatus: Dataset["status"],
-  at: string,
-  note: string,
-): InternalWorkflowEvent[] {
-  return [toInternalWorkflowEvent(slug, actor, actorName, actorRole, "None", toStatus, at, note)];
-}
-
-function buildInternalDataset(
-  dataset: Dataset,
-  organizationId: string,
-  ownerUserId: string,
-  walidataUserId: string,  
-): InternalDataset {
-  const createdAt = dataset.lastUpdated.includes("T")
-    ? dataset.lastUpdated
-    : `${dataset.lastUpdated}T08:00:00.000Z`;
-  return {
-    ...dataset,
-    organizationId,
-    ownerUserId,
-    walidataUserId,
-    createdAt,
-    updatedByUserId: ownerUserId,
-    metadataScore: 92,
-    qualityScore: 89,
-    completionScore: 94,
-    submissionCount: dataset.status === "Published" ? 1 : 0,
-    revisionCount: 0,
-    reviewSummary: "Metadata lengkap dan resource dapat dibaca.",
-    featuredOnHome: dataset.status === "Published",
-    workflowHistory: buildBaseWorkflow(
-      dataset.slug,
-      ownerUserId,
-      ownerUserId,
-      "produsen",
-      dataset.status,
-      createdAt,
-      "Dataset awal dimuat dari seed portal.",
-    ),
-  };
-}
-
-function cloneDataset(
-  source: Dataset,
-  overrides: Partial<InternalDataset> & {
-    slug: string;
-    title: string;
-    organizationId: string;
-    ownerUserId: string;
-    walidataUserId: string;
-    status: Dataset["status"];
-    lastUpdated: string;
-    topic: string;
-    organization: string;
-    period: string;
-    reviewSummary: string;
-    tags?: string[];
-    resourceName?: string;
-    resourceFormat?: Dataset["formats"][number];
-    resourceUrl?: string;
-  },
-): InternalDataset {
-  const [format = "CSV"] = source.formats;
-  const history = buildBaseWorkflow(
-    overrides.slug,
-    overrides.ownerUserId,
-    overrides.ownerUserId,
-    "produsen",
-    overrides.status,
-    overrides.lastUpdated,
-    "Dataset seed internal disiapkan untuk simulasi workflow.",
-  );
-
-  return {
-    ...source,
-    id: overrides.id ?? source.id.replace("BLG", "INT"),
-    slug: overrides.slug,
-    title: overrides.title,
-    summary: overrides.summary ?? source.summary,
-    description: overrides.description ?? source.description,
-    topic: overrides.topic,
-    organization: overrides.organization,
-    status: overrides.status,
-    lastUpdated: overrides.lastUpdated,
-    frequency: overrides.frequency ?? source.frequency,
-    formats: overrides.formats ?? source.formats,
-    metadata: {
-      ...source.metadata,
-      identifier: overrides.id ?? `${source.id}-INT`,
-      opd: overrides.organization,
-      walidata: "DKIP / Walidata",
-      status: overrides.status,
-      period: overrides.period,
-      lastUpdated: overrides.lastUpdated,
-      tags: overrides.tags ?? source.metadata.tags,
-    },
-    resources: [
-      {
-        id: `${overrides.slug}-resource-main`,
-        name: overrides.resourceName ?? `${overrides.slug}.${format.toLowerCase()}`,
-        description: `Resource utama ${overrides.title}`,
-        format: overrides.resourceFormat ?? format,
-        url: overrides.resourceUrl ?? `/api/mock/resources/${overrides.slug}/${format.toLowerCase()}`,
-        sizeLabel: formatSizeLabel(overrides.resourceFormat ?? format),
-        lastUpdated: overrides.lastUpdated,
-      },
-      {
-        id: `${overrides.slug}-resource-api`,
-        name: `package_show?id=${overrides.slug}`,
-        description: "Metadata API internal",
-        format: "API",
-        url: `/api/3/action/package_show?id=${overrides.slug}`,
-        sizeLabel: "JSON",
-        lastUpdated: overrides.lastUpdated,
-      },
-    ],
-    organizationId: overrides.organizationId,
-    ownerUserId: overrides.ownerUserId,
-    walidataUserId: overrides.walidataUserId,
-    createdAt: overrides.createdAt ?? overrides.lastUpdated,
-    updatedByUserId: overrides.updatedByUserId ?? overrides.ownerUserId,
-    metadataScore: overrides.metadataScore ?? 86,
-    qualityScore: overrides.qualityScore ?? 82,
-    completionScore: overrides.completionScore ?? 88,
-    submissionCount: overrides.submissionCount ?? (overrides.status === "Published" ? 1 : 0),
-    revisionCount: overrides.revisionCount ?? (overrides.status === "Need Revision" ? 1 : 0),
-    reviewSummary: overrides.reviewSummary,
-    internalNote: overrides.internalNote,
-    publishedAt: overrides.status === "Published" ? overrides.lastUpdated : undefined,
-    archivedAt: overrides.status === "Archived" ? overrides.lastUpdated : undefined,
-    archiveReason: overrides.archiveReason,
-    featuredOnHome: overrides.featuredOnHome ?? false,
-    workflowHistory: overrides.workflowHistory ?? history,
-    preview: overrides.preview ?? source.preview,
-    relatedSlugs: overrides.relatedSlugs ?? source.relatedSlugs,
-    popularityScore: overrides.popularityScore ?? source.popularityScore,
-    viewCount: overrides.viewCount ?? source.viewCount,
-    downloadCount: overrides.downloadCount ?? source.downloadCount,
-  };
-}
-
 function buildTopics(organizations: InternalOrganization[]): InternalTopicReference[] {
   const stewardBySlug = new Map(organizations.map((item) => [item.slug, item.id]));
   return [
@@ -660,9 +482,35 @@ async function readJsonFile<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
+let storeWriteChain: Promise<void> = Promise.resolve();
+
+async function withStoreWriteLock<T>(operation: () => Promise<T>): Promise<T> {
+  const previous = storeWriteChain;
+  let releaseLock: () => void = () => {};
+  storeWriteChain = new Promise<void>((resolve) => {
+    releaseLock = resolve;
+  });
+
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    releaseLock();
+  }
+}
+
 async function writeJsonFile(path: string, payload: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+  const tempPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  const serialized = `${JSON.stringify(payload, null, 2)}\n`;
+
+  try {
+    await writeFile(tempPath, serialized, "utf8");
+    await rename(tempPath, path);
+  } catch (error) {
+    await unlink(tempPath).catch(() => {});
+    throw error;
+  }
 }
 
 function buildSession(user: InternalUser, organizations: InternalOrganization[]): InternalSession {
@@ -677,28 +525,6 @@ function buildSession(user: InternalUser, organizations: InternalOrganization[])
     role: user.role,
     organizationId: user.organizationId,
     organizationName: organization?.shortName ?? organization?.name ?? "Walidata",
-  };
-}
-
-function attachLegacyWorkflowEvents(dataset: InternalDataset, events: LegacyWorkflowEvent[]): InternalDataset {
-  const mapped = events.map((event) =>
-    toInternalWorkflowEvent(
-      dataset.slug,
-      event.actor,
-      event.actor,
-      dataset.ownerUserId.startsWith("user-walidata") ? "walidata" : "produsen",
-      event.fromStatus,
-      event.toStatus,
-      event.at,
-      event.reviewNote,
-    ),
-  );
-
-  return {
-    ...dataset,
-    status: mapped[mapped.length - 1]?.toStatus ?? dataset.status,
-    lastUpdated: mapped[mapped.length - 1]?.at ?? dataset.lastUpdated,
-    workflowHistory: [...dataset.workflowHistory, ...mapped],
   };
 }
 
@@ -844,10 +670,12 @@ export async function saveInternalPortalStore(store: InternalPortalStore): Promi
 export async function withInternalPortalStore<T>(
   mutator: (store: InternalPortalStore) => Promise<{ store: InternalPortalStore; result: T }> | { store: InternalPortalStore; result: T },
 ): Promise<T> {
-  const store = await loadInternalPortalStore();
-  const output = await mutator(store);
-  await saveInternalPortalStore(output.store);
-  return output.result;
+  return withStoreWriteLock(async () => {
+    const store = await loadInternalPortalStore();
+    const output = await mutator(store);
+    await saveInternalPortalStore(output.store);
+    return output.result;
+  });
 }
 
 export async function authenticateInternalUser(
@@ -1565,6 +1393,7 @@ export async function deleteInternalDataset(
   slug: string,
   session: InternalSession,
 ): Promise<void> {
+  void session;
   await withInternalPortalStore(async (store) => {
     const index = store.datasets.findIndex((item) => item.slug === slug);
     if (index < 0) {

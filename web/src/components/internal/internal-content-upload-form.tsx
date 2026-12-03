@@ -74,7 +74,7 @@ function slugFileName(title: string, fallback: string, extension: string): strin
 
 export function InternalContentUploadForm({ session, organizations }: Props) {
   const selectableOrganizations = useMemo(() => {
-    if (!hasPermission(session, "dataset.view_all")) {
+    if (!hasPermission(session.role, "dataset.view_all")) {
       return organizations.filter((item) => item.id === session.organizationId);
     }
 

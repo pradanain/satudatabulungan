@@ -19,28 +19,8 @@ export interface PortalNewsItem {
   imageSrc: string;
 }
 
-const beritaAcronyms = new Set(["SDI", "BPS", "OPD", "DKIP", "API"]);
-const beritaMinorWords = new Set(["dan", "di", "ke", "dari", "untuk", "pada", "dengan", "selaku", "yang"]);
 const beritaImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 const beritaDirectory = path.join(process.cwd(), "public", "berita");
-
-function normalizeNewsTitle(text: string) {
-  const normalized = text.trim().toLowerCase();
-
-  return normalized
-    .split(" ")
-    .map((word, index) => {
-      if (!word) return word;
-
-      const acronymCandidate = word.toUpperCase();
-      if (beritaAcronyms.has(acronymCandidate)) return acronymCandidate;
-
-      if (index > 0 && beritaMinorWords.has(word)) return word;
-
-      return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
-    })
-    .join(" ");
-}
 
 function inferNewsTopicLabel(content: string) {
   const normalized = content.toLowerCase();

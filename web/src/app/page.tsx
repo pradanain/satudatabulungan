@@ -95,7 +95,6 @@ export default async function Home() {
 
   const totalTopicCount = homepageTopics.length;
   const totalVisitorCount = datasets.reduce((total, dataset) => total + dataset.viewCount, 0);
-  const organizationCount = new Set(datasets.map((dataset) => dataset.organization)).size;
 
   const latestInfografis = infografisPayload.slice(0, 12);
   const totalInfografis = infografisPayload.length;

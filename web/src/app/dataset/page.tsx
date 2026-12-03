@@ -9,7 +9,7 @@ import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { PortalPageShell } from "@/components/portal/portal-page-shell";
 import { SearchBar } from "@/components/portal/search-bar";
 import { SectionHeading } from "@/components/portal/section-heading";
-import { ArrowRight, SearchX } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {

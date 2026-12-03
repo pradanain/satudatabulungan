@@ -1,5 +1,6 @@
 import "server-only";
 
+import { scryptSync, timingSafeEqual } from "node:crypto";
 import type { DatasetStatus } from "@/lib/types/dataset";
 import type { InternalPermission, InternalRole, InternalSession, InternalPublication, ContentType } from "@/lib/types/internal";
 import { hasPermission, normalizeInternalRole, getRolePermissions } from "@/lib/utils/internal-auth";
@@ -63,7 +64,6 @@ export type PortalDataset = {
 export type PortalAccount = {
   id: string;
   username: string;
-  password: string;
   name: string;
   email: string;
   phone: string;
@@ -73,6 +73,10 @@ export type PortalAccount = {
   title: string;
   status: "Aktif" | "Nonaktif";
   permissions: string[];
+};
+
+type PortalAccountWithCredential = PortalAccount & {
+  passwordHash: string;
 };
 
 export type PortalDashboard = {
@@ -160,31 +164,10 @@ function getCkanUnavailableState(): { until: number } {
   return globalState.__ckanPortalApiUnavailableState;
 }
 
-/** Get the CKAN-facing permission list for a role (derived from central permission map) */
-function getCkanPermissions(role: InternalRole): string[] {
-  const perms = getRolePermissions(role);
-  const ckanPerms: string[] = [];
-
-  if (perms.includes("dataset.view_all")) ckanPerms.push("view_all_datasets");
-  if (perms.includes("master_data.manage_organizations")) ckanPerms.push("manage_all_organizations");
-  if (perms.includes("dataset.edit_metadata") && perms.includes("dataset.view_all")) ckanPerms.push("manage_all_datasets");
-  if (perms.includes("portal.manage_users")) ckanPerms.push("manage_all_accounts");
-  if (perms.includes("dataset.review")) ckanPerms.push("validate_dataset");
-  if (perms.includes("dataset.review") || perms.includes("dataset.add_review_note")) ckanPerms.push("curate_dataset");
-  if (perms.includes("dataset.publish")) ckanPerms.push("publish_dataset");
-  if (perms.includes("dataset.upload_file") || perms.includes("dataset.create_own_opd")) {
-    ckanPerms.push("upload_dataset", "upload_infografis", "upload_buku");
-  }
-  if (perms.includes("dataset.edit_draft_own_opd") && !perms.includes("dataset.view_all")) ckanPerms.push("manage_own_dataset");
-  if (perms.includes("monitoring.view_all") || perms.includes("audit.view_all")) ckanPerms.push("monitor_audit");
-
-  return [...new Set(ckanPerms)];
-}
-
 function getBaseUrl(): string {
   return (
-    process.env.NEXT_PUBLIC_CKAN_BASE_URL?.trim() ||
     process.env.CKAN_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_CKAN_BASE_URL?.trim() ||
     DEFAULT_BASE_URL
   ).replace(/\/+$/, "");
 }
@@ -375,7 +358,43 @@ function mapDataset(raw: CkanPackageRaw): PortalDataset {
 }
 
 
-function mapAccountRow(row: Record<string, unknown>, organizationsById: Map<string, PortalOrganization>): PortalAccount {
+const PASSWORD_HASH_PREFIX = "scrypt";
+
+function verifyCkanAccountPassword(storedPassword: string, candidatePassword: string): boolean {
+  if (!storedPassword || !candidatePassword) {
+    return false;
+  }
+
+  if (storedPassword.startsWith(`${PASSWORD_HASH_PREFIX}$`)) {
+    const [, salt, expectedHash] = storedPassword.split("$");
+    if (!salt || !expectedHash) {
+      return false;
+    }
+
+    try {
+      const expected = Buffer.from(expectedHash, "hex");
+      const actual = scryptSync(candidatePassword, salt, expected.length);
+      return expected.length === actual.length && timingSafeEqual(expected, actual);
+    } catch {
+      return false;
+    }
+  }
+
+  // Plaintext password di CKAN ditolak di production untuk mencegah kebocoran kredensial.
+  if (process.env.NODE_ENV === "production") {
+    console.error("[ckan-portal-api] Plaintext password di CKAN ditolak pada environment production.");
+    return false;
+  }
+
+  const expectedBuf = Buffer.from(storedPassword, "utf8");
+  const candidateBuf = Buffer.from(candidatePassword, "utf8");
+  return expectedBuf.length === candidateBuf.length && timingSafeEqual(expectedBuf, candidateBuf);
+}
+
+function mapAccountRow(
+  row: Record<string, unknown>,
+  organizationsById: Map<string, PortalOrganization>,
+): PortalAccountWithCredential {
   const roleRaw = `${row.role ?? "produsen"}`;
   const role: InternalRole = normalizeInternalRole(roleRaw);
   const orgId = `${row.organizationId ?? ""}`;
@@ -384,7 +403,7 @@ function mapAccountRow(row: Record<string, unknown>, organizationsById: Map<stri
   return {
     id: `${row.id ?? row.username ?? ""}`,
     username: `${row.username ?? ""}`,
-    password: `${row.password ?? ""}`,
+    passwordHash: `${row.passwordHash ?? row.password ?? ""}`,
     name: `${row.name ?? ""}`,
     email: `${row.email ?? ""}`,
     phone: `${row.phone ?? ""}`,
@@ -406,6 +425,7 @@ async function getAccountsPackage(): Promise<CkanPackageRaw | null> {
       q: `name:${ACCOUNTS_PACKAGE_NAME}`,
       rows: 1,
       start: 0,
+      include_private: true,
     },
     { method: "POST", nextRevalidateSeconds: 30 },
   );
@@ -541,7 +561,7 @@ export async function getBooks(): Promise<PortalDataset[]> {
   return getDatasets({ contentType: "publikasi" });
 }
 
-export async function getAccounts(): Promise<PortalAccount[]> {
+async function getAccountsWithCredentials(): Promise<PortalAccountWithCredential[]> {
   const organizations = await getOrganizations();
   const organizationsById = new Map(organizations.map((item) => [item.id, item]));
   const accountsPackage = await getAccountsPackage();
@@ -556,18 +576,26 @@ export async function getAccounts(): Promise<PortalAccount[]> {
   return accountRows.map((row) => mapAccountRow(row, organizationsById));
 }
 
+export async function getAccounts(): Promise<PortalAccount[]> {
+  const accounts = await getAccountsWithCredentials();
+  return accounts.map(({ passwordHash: _passwordHash, ...publicAccount }) => {
+    void _passwordHash;
+    return publicAccount;
+  });
+}
+
 export async function login(username: string, password: string): Promise<InternalSession | null> {
   const normalizedUsername = username.trim().toLowerCase();
   if (!normalizedUsername || !password.trim()) {
     return null;
   }
 
-  const accounts = await getAccounts();
+  const accounts = await getAccountsWithCredentials();
   const account = accounts.find(
     (item) =>
       item.username.toLowerCase() === normalizedUsername &&
-      item.password === password &&
-      item.status === "Aktif",
+      item.status === "Aktif" &&
+      verifyCkanAccountPassword(item.passwordHash, password),
   );
 
   if (!account) {

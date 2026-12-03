@@ -6,13 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Search,
   ChevronDown,
   Check,
@@ -36,7 +29,6 @@ import type {
   DatasetFormat,
   DatasetFrequency,
   DatasetPreview,
-  DatasetResource,
 } from "@/lib/types/dataset";
 import { hasPermission } from "@/lib/utils/internal-auth";
 import { homepageTopics } from "@/lib/data/homepage-topics";
@@ -198,14 +190,6 @@ const updatedFrequencies = [
   "Semesteran",
   "Tahunan",
   "Lainnya",
-];
-
-const resourceFormatOptions: DatasetFormat[] = [
-  "CSV",
-  "XLSX",
-  "JSON",
-  "API",
-  "PDF",
 ];
 
 function slugify(value: string): string {
@@ -650,7 +634,6 @@ export function InternalDatasetForm({
   mode,
   session,
   organizations,
-  topics,
   dataset,
   onCancel,
   onSuccess,
@@ -688,7 +671,6 @@ export function InternalDatasetForm({
   const [parsedPreview, setParsedPreview] = useState<DatasetPreview | null>(
     dataset?.preview ?? null,
   );
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const isCreate = mode === "create";
 

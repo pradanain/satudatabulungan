@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { Loader2, Send } from "lucide-react";
 import { dataFormatOptions, requestPurposeOptions } from "@/lib/data/layanan-data";

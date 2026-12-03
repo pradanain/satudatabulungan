@@ -6,6 +6,7 @@ import type { NextResponse } from "next/server";
 import type { InternalNavKey, InternalSession } from "@/lib/types/internal";
 import {
   INTERNAL_SESSION_COOKIE,
+  INTERNAL_SESSION_TTL_SECONDS,
   canAccessNav,
   decodeInternalSession,
   encodeInternalSession,
@@ -49,6 +50,15 @@ export async function getInternalSessionFromCookieHeader(cookieHeader: string | 
 
 function shouldUseSecureInternalCookie(requestOrUrl?: Request | string | URL): boolean {
   if (requestOrUrl instanceof Request) {
+    const forwardedProto = requestOrUrl.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    if (forwardedProto) {
+      return forwardedProto === "https";
+    }
+
     return new URL(requestOrUrl.url).protocol === "https:";
   }
 
@@ -75,7 +85,7 @@ export async function applyInternalSessionCookie(
     sameSite: "lax",
     secure: shouldUseSecureInternalCookie(requestOrUrl),
     path: "/",
-    maxAge: 60 * 60 * 8,
+    maxAge: INTERNAL_SESSION_TTL_SECONDS,
   });
 
   return response;

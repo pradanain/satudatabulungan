@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { BookOpenCheck, ClipboardList, FileSearch, SendHorizontal, ShieldCheck } from "lucide-react";
-import { DataRequestForm } from "@/components/portal/data-request-form";
+import { BookOpenCheck, ClipboardList, SendHorizontal, ShieldCheck } from "lucide-react";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { PortalPageShell } from "@/components/portal/portal-page-shell";
-import { SectionHeading } from "@/components/portal/section-heading";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { walidataTargets } from "@/lib/data/layanan-data";
 import { buildPageMetadata } from "@/lib/utils/metadata";
 
 export const metadata: Metadata = buildPageMetadata({

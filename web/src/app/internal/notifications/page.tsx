@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, CheckCircle2, Circle, MessageSquareWarning } from "lucide-react";
+import { Check, CheckCircle2, Circle } from "lucide-react";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";

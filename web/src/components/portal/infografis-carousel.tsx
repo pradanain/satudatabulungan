@@ -5,14 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { normalizePublicationImageSrc, DEFAULT_PUBLICATION_IMAGE_SRC } from "@/lib/utils/publication-query";
+import { DEFAULT_PUBLICATION_IMAGE_SRC } from "@/lib/utils/publication-query";
 import type { PublicationCatalogItem } from "@/app/publikasi/publikasi-content";
 
 interface InfografisCarouselProps {
   items: PublicationCatalogItem[];
 }
 
-function resolveCardsPerPage(viewportWidth: number, totalItems: number) {
+function resolveCardsPerPage(viewportWidth: number) {
   if (viewportWidth >= 1280) return 4;
   if (viewportWidth >= 640) return 2;
   return 1;
@@ -35,11 +35,11 @@ export function InfografisCarousel({ items }: InfografisCarouselProps) {
   );
 
   useEffect(() => {
-    const handleResize = () => setCardsPerPage(resolveCardsPerPage(window.innerWidth, items.length));
+    const handleResize = () => setCardsPerPage(resolveCardsPerPage(window.innerWidth));
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, [items.length]);
+  }, []);
 
   useEffect(() => {
     if (pageCount <= 1 || isAutoScrollPaused) return;

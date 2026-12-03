@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { DataToolbar } from "@/components/internal/data-toolbar";

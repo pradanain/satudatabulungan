@@ -3,12 +3,9 @@ import Image from "next/image";
 import {
   BookOpen,
   CheckCircle2,
-  FileText,
   Gavel,
   Network,
   Scale,
-  Settings2,
-  ShieldCheck,
   Users2
 } from "lucide-react";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
@@ -25,29 +22,6 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/tentang/profil-sdi",
   keywords: ["Satu Data Indonesia", "Profil SDI Bulungan", "tata kelola data", "regulasi data pemerintah"],
 });
-
-const sdiPrinciples = [
-  {
-    title: "Standar Data",
-    description: "Data yang dihasilkan harus memenuhi standar yang mencakup konsep, definisi, klasifikasi, unit, dan satuan.",
-    icon: Settings2
-  },
-  {
-    title: "Metadata",
-    description: "Informasi terstruktur yang menjelaskan konteks, isi, dan masa berlaku data untuk menjamin akurasi.",
-    icon: FileText
-  },
-  {
-    title: "Interoperabilitas",
-    description: "Kemampuan data untuk dibagipakaikan antar sistem elektronik yang saling berinteraksi secara mulus.",
-    icon: Network
-  },
-  {
-    title: "Kode Referensi",
-    description: "Penggunaan data induk dan kode referensi yang unik untuk sinkronisasi data lintas instansi.",
-    icon: ShieldCheck
-  }
-];
 
 const sdiRoles = [
   {
@@ -137,9 +111,11 @@ export default function ProfilSdiPage() {
               <Card key={role.title} className="group flex flex-col p-5 sm:p-6 border-t-2 border-t-[var(--color-accent-gold)] bg-white shadow-sm transition-all duration-200 hover:shadow-md">
                 <div className="flex items-start justify-between mb-5">
                   <h3 className="text-lg font-bold text-[var(--color-text)]">{role.title}</h3>
-                  <img
+                  <Image
                     src={role.title.includes("Pembina") ? "/assets/partners/logo-bps.png" : "/assets/brand/logos/lambang-bulungan.png"}
                     alt={`Logo ${role.institution}`}
+                    width={120}
+                    height={40}
                     className="h-10 w-auto object-contain"
                   />
                 </div>

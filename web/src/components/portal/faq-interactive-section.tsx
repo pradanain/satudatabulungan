@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Search, HelpCircle, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { FaqAccordion } from "./faq-accordion";
 import type { LayananFaqSection } from "@/lib/data/layanan-data";

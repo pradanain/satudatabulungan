@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
 import type { DatasetStatus } from "@/lib/types/dataset";
-import { getStatusLabel } from "@/lib/types/workflow";
 import { cn } from "@/lib/utils/cn";
 
 export type ExtendedStatus = DatasetStatus | "Failed Sync" | "Warning" | "Info" | string;

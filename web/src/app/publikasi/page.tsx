@@ -12,7 +12,6 @@ import {
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { PortalPageShell } from "@/components/portal/portal-page-shell";
 import { SectionHeading } from "@/components/portal/section-heading";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { buildPageMetadata } from "@/lib/utils/metadata";

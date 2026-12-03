@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ckan
       POSTGRES_PASSWORD: ckan
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ckan_pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +26,7 @@ services:
       POSTGRES_USER: datastore
       POSTGRES_PASSWORD: datastore
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - ckan_datastore_pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -59,13 +59,13 @@ services:
     image: ckan/ckan-solr:2.10-solr9
     container_name: portal_solr
     ports:
-      - "8983:8983"
+      - "127.0.0.1:8983:8983"
 
   redis:
     image: redis:7-alpine
     container_name: portal_redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   ckan:
     image: ckan/ckan-dev:2.10
@@ -88,16 +88,16 @@ services:
       CKAN_DATASTORE_READ_URL: postgresql://datastore_ro:datastore@datastore-db/datastore
       CKAN_SOLR_URL: http://solr:8983/solr/ckan
       CKAN_REDIS_URL: redis://redis:6379/1
-      CKAN_SYSADMIN_NAME: admin
-      CKAN_SYSADMIN_PASSWORD: bulunganbisa
-      CKAN_SYSADMIN_EMAIL: admin@example.com
+      CKAN_SYSADMIN_NAME: ${CKAN_SYSADMIN_NAME:-admin}
+      CKAN_SYSADMIN_PASSWORD: ${CKAN_SYSADMIN_PASSWORD:-bulunganbisa}
+      CKAN_SYSADMIN_EMAIL: ${CKAN_SYSADMIN_EMAIL:-admin@example.com}
     command: >
       /bin/sh -ec "
         ln -sf /usr/bin/ckan /usr/local/bin/ckan;
         /srv/app/start_ckan_development.sh
       "
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - ckan_storage:/var/lib/ckan
     healthcheck:

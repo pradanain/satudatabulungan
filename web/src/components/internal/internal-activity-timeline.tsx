@@ -1,7 +1,7 @@
 "use client";
 
 import { formatIndonesianDate } from "@/lib/utils/formatters";
-import { CheckCircle2, History, AlertCircle, FileText, CornerDownRight, ShieldCheck, Check } from "lucide-react";
+import { CheckCircle2, History, AlertCircle, FileText, CornerDownRight } from "lucide-react";
 import type { InternalWorkflowEvent } from "@/lib/types/internal";
 import { getStatusLabel } from "@/lib/types/workflow";
 import { cn } from "@/lib/utils/cn";
@@ -37,7 +37,6 @@ export function InternalActivityTimeline({ events }: InternalActivityTimelinePro
             const isRevision = event.toStatus === "Need Revision";
             const isApproved = event.toStatus === "Approved" || event.toStatus === "Published";
             const isSubmission = event.toStatus === "Submitted" || event.toStatus === "Under Review";
-            const isDraft = event.toStatus === "Draft";
 
             return (
               <div key={event.id || index} className="relative group">

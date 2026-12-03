@@ -12,7 +12,7 @@
  * Schema dideteksi secara dinamis — tidak hardcode laki_laki/perempuan/total.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { Filter, ChevronDown, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -234,13 +234,13 @@ function DynamicTable({
   }, [columns, data]);
 
   // Tentukan apakah kolom numerik
-  const isNumericCol = (key: string) => {
+  const isNumericCol = useCallback((key: string) => {
     const sample = data.slice(0, 5);
     return sample.every((r) => {
       const v = r[key];
       return v === null || v === undefined || v === "" || !isNaN(Number(v));
     }) && data.some((r) => typeof r[key] === "number" || !isNaN(Number(r[key] ?? "x")));
-  };
+  }, [data]);
 
   // Filter baris
   const filtered = useMemo(() => {
@@ -284,7 +284,7 @@ function DynamicTable({
         ? strA.localeCompare(strB, "id")
         : strB.localeCompare(strA, "id");
     });
-  }, [filtered, sortColumn, sortDirection]);
+  }, [filtered, sortColumn, sortDirection, isNumericCol]);
 
   const totalPages = Math.ceil(sortedAndFiltered.length / PAGE_SIZE);
   const pageRows = sortedAndFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);

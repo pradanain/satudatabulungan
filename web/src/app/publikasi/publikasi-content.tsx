@@ -20,7 +20,6 @@ import { SectionHeading } from "@/components/portal/section-heading";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
-import { Badge } from "@/components/ui/badge";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { NewsDisplayControls } from "@/components/portal/news-display-controls";
 import { NewsPaginationControls } from "@/components/portal/news-pagination-controls";

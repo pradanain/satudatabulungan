@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
-import { BookOpenCheck, ExternalLink, HelpCircle, FileSearch } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import { FaqInteractiveSection } from "@/components/portal/faq-interactive-section";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { PortalPageShell } from "@/components/portal/portal-page-shell";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { layananFaqSections, layananReferenceLinks } from "@/lib/data/layanan-data";
 import { buildPageMetadata } from "@/lib/utils/metadata";
 
@@ -20,8 +16,6 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default function LayananDataFaqPage() {
-  const totalItems = layananFaqSections.reduce((acc, section) => acc + section.items.length, 0);
-
   return (
     <PortalPageShell activeMenu="layanan-data">
       <div className="space-y-12 pb-20">

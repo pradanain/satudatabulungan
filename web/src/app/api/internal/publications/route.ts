@@ -51,13 +51,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Anda tidak memiliki izin mengelola konten ini." }, { status: 403 });
     }
 
-    console.log("[PUB_PROCESS: 1] Menemukan ID OPD di CKAN...");
     const resolvedOwnerOrgId = await resolveCkanOwnerOrgId(organizationId);
-    console.log(`[PUB_PROCESS: 2] ID OPD CKAN berhasil ditemukan: "${resolvedOwnerOrgId}"`);
-    
     const ckanType = mapInternalTypeToCkan(type);
-    console.log(`[PUB_PROCESS: 3] Memulai penyimpanan ke CKAN. Judul: "${title}", Tipe internal: "${type}", Tipe CKAN: "${ckanType}"`);
-    
+
     const newPub = await createCkanPublication(
       {
         title,
@@ -72,8 +68,6 @@ export async function POST(request: Request) {
       },
       ckanType
     );
-
-    console.log(`[PUB_PROCESS: SUCCESS] Publikasi berhasil dibuat di CKAN. ID: "${newPub.id}", Slug: "${newPub.slug}"`);
 
     return NextResponse.json({
       success: true,
@@ -94,7 +88,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { success: false, error: userMsg, detail: errorMsg },
+      { success: false, error: userMsg },
       { status: 500 }
     );
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -66,9 +67,11 @@ export function InternalLoginForm() {
 
         <div className="relative z-10">
           <div className="mb-14 flex items-start gap-4">
-            <img 
+            <Image 
               src="/assets/brand/logos/lambang-bulungan.png" 
               alt="Logo Bulungan" 
+              width={80}
+              height={80}
               className="h-20 w-auto"
             />
             <div className="pt-1">

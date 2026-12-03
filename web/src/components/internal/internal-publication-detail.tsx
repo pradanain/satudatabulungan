@@ -17,12 +17,10 @@ import {
   Edit,
   ExternalLink,
   FileText,
-  ImageIcon,
   Send,
   ShieldCheck,
   RotateCcw,
   Globe,
-  AlertCircle,
 } from "lucide-react";
 import Link from "next/link";
 import type { InternalPublication, InternalSession, ContentType } from "@/lib/types/internal";

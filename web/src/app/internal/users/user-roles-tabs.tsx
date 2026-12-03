@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, X, Plus, ChevronDown, ChevronRight, ShieldCheck, SlidersHorizontal, CornerDownRight, BadgeInfo } from "lucide-react";
+import { Check, X, Plus, ChevronDown, ChevronRight } from "lucide-react";
 import { UserTable } from "./user-table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { internalRoleLabels, hasPermission } from "@/lib/utils/internal-auth";
@@ -99,8 +98,6 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
 
   const expandAll = () => setExpandedGroups(new Set(permissionGroups.map((_, i) => i)));
   const collapseAll = () => setExpandedGroups(new Set());
-
-  const getRoleUserCount = (roleName: string) => accounts.filter(a => a.role === roleName).length;
 
   return (
     <div className="grid gap-6">

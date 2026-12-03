@@ -22,7 +22,6 @@ export function SearchableSelect({
   value,
   name,
   onChange,
-  placeholder = "Pilih opsi...",
   searchPlaceholder = "Cari...",
   emptyMessage = "Tidak ada hasil ditemukan.",
   required = false,

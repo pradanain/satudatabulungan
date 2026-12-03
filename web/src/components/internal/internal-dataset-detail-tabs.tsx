@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { ToastNotification } from "@/components/ui/toast-popup";
 import { InternalDatasetForm } from "@/components/internal/internal-dataset-form";
-import type { DatasetUpdateInput } from "@/lib/types/internal";
 
 type Tab = "form" | "geospatial" | "quality" | "notes" | "activity";
 

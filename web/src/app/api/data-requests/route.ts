@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { NextResponse } from "next/server";
 import { walidataTargets } from "@/lib/data/layanan-data";
 import { resolveLocalStorePath } from "@/lib/utils/local-store-path";
+import { BoundedRateLimiter, extractClientIp } from "@/lib/utils/rate-limit";
 
 type DataRequestPayload = {
   requesterName?: string;
@@ -25,14 +26,11 @@ type DataRequestPayload = {
   company?: string;
 };
 
-type RateLimitState = {
-  count: number;
-  windowStart: number;
-};
-
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQUESTS_PER_WINDOW = 10;
-const rateLimitStore = new Map<string, RateLimitState>();
+const dataRequestLimiter = new BoundedRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  maxRequests: 10,
+  maxEntries: 2000,
+});
 
 function getStorePath(): string {
   return resolveLocalStorePath("public-data-requests.jsonl", "public-data-requests");
@@ -53,35 +51,14 @@ function validateEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-function validateDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
 function getRateLimitKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for") ?? "";
-  const ip = forwarded.split(",")[0]?.trim() || "unknown-ip";
+  const ip = extractClientIp(request);
   const userAgent = request.headers.get("user-agent") ?? "unknown-agent";
   return `${ip}:${userAgent.slice(0, 100)}`;
 }
 
 function checkRateLimit(request: Request): { limited: boolean; retryAfterSec?: number } {
-  const key = getRateLimitKey(request);
-  const now = Date.now();
-  const current = rateLimitStore.get(key);
-
-  if (!current || now - current.windowStart > WINDOW_MS) {
-    rateLimitStore.set(key, { count: 1, windowStart: now });
-    return { limited: false };
-  }
-
-  if (current.count >= MAX_REQUESTS_PER_WINDOW) {
-    const retryAfterSec = Math.max(1, Math.ceil((WINDOW_MS - (now - current.windowStart)) / 1000));
-    return { limited: true, retryAfterSec };
-  }
-
-  current.count += 1;
-  rateLimitStore.set(key, current);
-  return { limited: false };
+  return dataRequestLimiter.check(getRateLimitKey(request));
 }
 
 function isAllowedOrigin(request: Request): boolean {

@@ -192,15 +192,6 @@ export default async function OrganisasiPage({ searchParams }: OrganisasiPagePro
   const pageEntries = filteredEntries.slice(startIndex, startIndex + ORGANISASI_PAGE_SIZE);
   const pages = getPages(currentPage, totalPages);
 
-  const withWebsiteCount = organizations.filter((item) => isMeaningfulValue(item.website)).length;
-  const withContactCount = organizations.filter(
-    (item) =>
-      isMeaningfulValue(item.address) ||
-      isMeaningfulValue(item.phone) ||
-      isMeaningfulValue(item.email) ||
-      isMeaningfulValue(item.whatsapp),
-  ).length;
-
   return (
     <PortalPageShell activeMenu="tentang">
       <section>

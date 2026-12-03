@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, AlertCircle, XCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { validateDatasetQuality } from "@/lib/utils/data-validator";

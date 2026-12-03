@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Book, Headset, Info, MessageCircleQuestion, Search, ShieldCheck } from "lucide-react";
-import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";

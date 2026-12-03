@@ -183,6 +183,9 @@ export async function PATCH(
     let newStatus: DatasetStatus;
     switch (action) {
       case "submit":
+        if (!canManageAll && !hasPermission(session, "content.submit")) {
+          return NextResponse.json({ success: false, error: "Anda tidak memiliki izin untuk mengajukan konten." }, { status: 403 });
+        }
         if (pub.status !== "Draft" && pub.status !== "Need Revision") {
           return NextResponse.json({ success: false, error: `Tidak bisa mengajukan konten dengan status "${pub.status}".` }, { status: 400 });
         }

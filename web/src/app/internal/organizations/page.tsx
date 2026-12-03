@@ -4,7 +4,7 @@ import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getScopedDatasets, loadInternalPortalStore } from "@/lib/services/internal-store";
+import { loadInternalPortalStore } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { hasPermission } from "@/lib/utils/internal-auth";
 import { OpdTable } from "./opd-table";

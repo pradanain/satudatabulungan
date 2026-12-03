@@ -1,15 +1,12 @@
-import Link from "next/link";
-import { Eye, Info, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ClientDataTable, ColumnDef } from "@/components/internal/client-data-table";
 import { loadInternalPortalStore } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { hasPermission } from "@/lib/utils/internal-auth";
-import type { InternalTopicReference } from "@/lib/types/internal";
 import { TopicsTable } from "./topics-table";
 
 export const dynamic = "force-dynamic";

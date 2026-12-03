@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Eye, ExternalLink, Globe, Inbox, Lock, Server } from "lucide-react";
+import { CheckCircle2, ExternalLink, Globe, Lock, Server } from "lucide-react";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
@@ -80,9 +80,6 @@ const apiEndpoints = [
 export default async function InternalIntegrationsPage() {
   const session = await requireInternalSession("integrations");
   const config = getActiveConfig();
-
-  const publicEndpoints = apiEndpoints.filter(e => e.visibility === "Publik");
-  const internalEndpoints = apiEndpoints.filter(e => e.visibility === "Internal");
 
   return (
     <InternalShell session={session} activeKey="integrations">

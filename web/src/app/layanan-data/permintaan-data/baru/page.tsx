@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ChevronLeft, ClipboardList, Info } from "lucide-react";
 import { DataRequestForm } from "@/components/portal/data-request-form";
 import { PortalPageShell } from "@/components/portal/portal-page-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { buildPageMetadata } from "@/lib/utils/metadata";

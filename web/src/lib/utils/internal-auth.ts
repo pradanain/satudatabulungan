@@ -1,7 +1,5 @@
 import type { InternalNavKey, InternalPermission, InternalRole, InternalSession } from "@/lib/types/internal";
 
-type LegacyRole = "admin" | "operator" | "operator_opd";
-
 export function normalizeInternalRole(role: string): InternalRole {
   switch (role) {
     case "admin":
@@ -230,6 +228,7 @@ export function normalizeLegacyPermission(legacy: string): InternalPermission[] 
 
 
 export const INTERNAL_SESSION_COOKIE = "satudata_internal_session";
+export const INTERNAL_SESSION_TTL_SECONDS = 60 * 60 * 8;
 const INTERNAL_SESSION_TOKEN_VERSION = "v1";
 const DEFAULT_DEV_INTERNAL_SESSION_SECRET = "satudata-dev-internal-session-secret-change-me";
 
@@ -406,8 +405,19 @@ async function signSessionPayload(payloadBase64Url: string): Promise<string> {
   return toBase64UrlFromBytes(new Uint8Array(signatureBuffer));
 }
 
+type SignedInternalSessionPayload = InternalSession & {
+  iat?: number;
+  exp?: number;
+};
+
 export async function encodeInternalSession(session: InternalSession): Promise<string> {
-  const payload = toBase64UrlFromBytes(stringToBytes(JSON.stringify(session)));
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const signedPayload: SignedInternalSessionPayload = {
+    ...session,
+    iat: nowSeconds,
+    exp: nowSeconds + INTERNAL_SESSION_TTL_SECONDS,
+  };
+  const payload = toBase64UrlFromBytes(stringToBytes(JSON.stringify(signedPayload)));
   const signature = await signSessionPayload(payload);
   return `${INTERNAL_SESSION_TOKEN_VERSION}.${payload}.${signature}`;
 }
@@ -448,9 +458,19 @@ export async function decodeInternalSession(value: string | null | undefined): P
       return null;
     }
 
+    const signed = parsed as SignedInternalSessionPayload;
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (typeof signed.exp !== "number" || !Number.isFinite(signed.exp) || signed.exp <= nowSeconds) {
+      return null;
+    }
+
+    const { iat: _iat, exp: _exp, ...sessionData } = signed;
+    void _iat;
+    void _exp;
+
     return {
-      ...parsed,
-      role: normalizeInternalRole(String(parsed.role)),
+      ...sessionData,
+      role: normalizeInternalRole(String(sessionData.role)),
     };
   } catch {
     return null;

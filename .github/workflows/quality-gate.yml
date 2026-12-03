@@ -80,6 +80,13 @@ jobs:
         working-directory: web
         run: npm run lint
 
+      - name: Security API regression tests
+        working-directory: web
+        env:
+          DATA_SOURCE_MODE: mock
+          INTERNAL_BOOTSTRAP_PASSWORD: bulunganbisa
+        run: npm run test:security
+
       - name: Build app
         working-directory: web
         run: npm run build

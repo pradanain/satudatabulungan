@@ -1,6 +1,7 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
+import { randomBytes, scryptSync } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -304,10 +305,16 @@ try {
     seeded.push(pkg.name);
   }
 
+  const hashSeedPassword = (password) => {
+    const salt = randomBytes(16).toString("hex");
+    const hash = scryptSync(password, salt, 32).toString("hex");
+    return `scrypt$${salt}$${hash}`;
+  };
+
   const accountRows = ACCOUNTS.map(([username, fullName, email, password, role, orgSlug], i) => ({
     id: `acct-${String(i + 1).padStart(3, "0")}`,
     username: email,
-    password,
+    passwordHash: hashSeedPassword(password),
     name: fullName,
     email,
     phone: `0811-5200-${String(i + 1).padStart(3, "0")}`,
@@ -318,6 +325,8 @@ try {
     status: "Aktif",
     permissions: PERMISSIONS[role],
   }));
+
+  const publicAccountRows = accountRows.map(({ passwordHash: _passwordHash, ...rest }) => rest);
 
   const accountPkg = await ensurePackage(
     {
@@ -330,7 +339,7 @@ try {
       period: "2026",
       tags: ["internal", "akun", "role", "permission"],
       extraEntries: [{ key: "portal_accounts_json", value: JSON.stringify(accountRows) }],
-      resources: [{ name: "portal-akun-role-bulungan.json", format: "JSON", description: "Daftar akun-role.", content: JSON.stringify(accountRows, null, 2) }],
+      resources: [{ name: "portal-akun-role-bulungan.json", format: "JSON", description: "Daftar akun-role (tanpa kredensial).", content: JSON.stringify(publicAccountRows, null, 2) }],
     },
     "accounts",
   );

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { ToastNotification } from "@/components/ui/toast-popup";
-import { getNextStatuses, getStatusLabel, type WorkflowItem } from "@/lib/types/workflow";
+import { getNextStatuses, getStatusLabel } from "@/lib/types/workflow";
 import type { DatasetStatus } from "@/lib/types/dataset";
 import type { InternalPermission, InternalRole, InternalSession, InternalDataset } from "@/lib/types/internal";
 import { hasPermission } from "@/lib/utils/internal-auth";

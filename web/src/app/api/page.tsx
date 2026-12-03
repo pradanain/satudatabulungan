@@ -2,18 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { 
-  Braces, 
-  Code2, 
   ExternalLink, 
   FileJson, 
   Info, 
   Key, 
-  Lock, 
   SearchCode, 
   ServerCog, 
   ShieldCheck, 
   Terminal,
-  Zap 
 } from "lucide-react";
 import { PortalPageShell } from "@/components/portal/portal-page-shell";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
