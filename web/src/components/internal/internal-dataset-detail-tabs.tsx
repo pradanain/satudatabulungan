@@ -42,7 +42,6 @@ export function InternalDatasetDetailTabs({
   notesContent,
   activityContent,
   metaSummaryContent,
-  role,
   canEdit,
   session,
   dataset,
@@ -51,7 +50,6 @@ export function InternalDatasetDetailTabs({
 }: InternalDatasetDetailTabsProps) {
   const [active, setActive] = useState<Tab>("form");
   const [isEditing, setIsEditing] = useState(false);
-  const [showEditConfirm, setShowEditConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -119,7 +117,7 @@ export function InternalDatasetDetailTabs({
                   <div className="flex justify-end pt-2">
                     <Button
                       type="button"
-                      onClick={() => setShowEditConfirm(true)}
+                      onClick={() => setIsEditing(true)}
                       className="rounded-full px-6 h-11 bg-[var(--color-primary)] font-bold text-white transition-all hover:bg-[#8f1717] active:scale-[0.98] cursor-pointer"
                     >
                       <Pencil className="size-4 mr-2" />
@@ -136,17 +134,6 @@ export function InternalDatasetDetailTabs({
         {active === "notes" && notesContent}
         {active === "activity" && activityContent}
       </div>
-
-      {/* Confirm Edit Dialog */}
-      <ConfirmationDialog
-        open={showEditConfirm}
-        onOpenChange={setShowEditConfirm}
-        title="Edit Dataset?"
-        description="Anda akan masuk ke mode edit untuk mengubah informasi dataset ini. Pastikan perubahan yang dilakukan sudah benar sebelum menyimpan."
-        confirmLabel="Ya, Edit"
-        cancelLabel="Batal"
-        onConfirm={() => setIsEditing(true)}
-      />
 
       {/* Confirm Cancel Edit Dialog */}
       <ConfirmationDialog

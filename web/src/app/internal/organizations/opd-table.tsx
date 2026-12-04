@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,9 +77,22 @@ export function OpdTable({
       header: "Aksi",
       sortable: false,
       className: "text-right",
-      render: () => (
-        <Button variant="ghost" size="icon" className="h-8 w-8 text-[var(--color-muted)] hover:text-[var(--color-primary)]" title="Lihat Detail">
-          <Eye className="size-4" />
+      render: (org) => (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+        >
+          <Link
+            href={`/dataset?organization=${encodeURIComponent(org.name)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Lihat dataset ${org.name}`}
+          >
+            <Eye className="size-4" />
+            <span className="sr-only">Lihat dataset {org.name}</span>
+          </Link>
         </Button>
       ),
     },

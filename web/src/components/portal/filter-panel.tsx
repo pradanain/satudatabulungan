@@ -6,7 +6,6 @@ import { SlidersHorizontal } from "lucide-react";
 import type { DatasetFilterOptions, DatasetFilters } from "@/lib/types/dataset";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { SearchableSelect } from "@/components/portal/searchable-select";
 import {
   Sheet,
@@ -34,13 +33,25 @@ function FilterForm({
   compact = false,
 }: FilterPanelProps & { compact?: boolean }) {
   const router = useRouter();
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const filterKey = `${activeFilters.topic || ""}|${activeFilters.organization || ""}|${activeFilters.year || ""}`;
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   const [topic, setTopic] = useState(activeFilters.topic || "");
   const [organization, setOrganization] = useState(activeFilters.organization || "");
   const [year, setYear] = useState(activeFilters.year || "");
 
+  if (prevFilterKey !== filterKey) {
+    setPrevFilterKey(filterKey);
+    setTopic(activeFilters.topic || "");
+    setOrganization(activeFilters.organization || "");
+    setYear(activeFilters.year || "");
+  }
+
+  const hasActiveFilter = Boolean(topic || organization || year || activeFilters.q);
+
   function handleReset() {
-    setShowResetConfirm(false);
+    setTopic("");
+    setOrganization("");
+    setYear("");
     router.push("/dataset");
   }
 
@@ -55,11 +66,12 @@ function FilterForm({
 
         <div className="space-y-6">
           <div className="grid gap-2">
-            <span className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
-              <span className="h-1 w-1 rounded-full bg-(--color-primary)" />
+            <label htmlFor={compact ? "filter-topic-mobile" : "filter-topic"} className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
+              <span className="h-1 w-1 rounded-full bg-(--color-primary)" aria-hidden="true" />
               Topik
-            </span>
+            </label>
             <SearchableSelect
+              id={compact ? "filter-topic-mobile" : "filter-topic"}
               name="topic"
               value={topic}
               onChange={setTopic}
@@ -70,11 +82,12 @@ function FilterForm({
           </div>
 
           <div className="grid gap-2">
-            <span className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
-              <span className="h-1 w-1 rounded-full bg-(--color-primary)" />
+            <label htmlFor={compact ? "filter-org-mobile" : "filter-org"} className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
+              <span className="h-1 w-1 rounded-full bg-(--color-primary)" aria-hidden="true" />
               Organisasi
-            </span>
+            </label>
             <SearchableSelect
+              id={compact ? "filter-org-mobile" : "filter-org"}
               name="organization"
               value={organization}
               onChange={setOrganization}
@@ -85,11 +98,12 @@ function FilterForm({
           </div>
 
           <div className="grid gap-2">
-            <span className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
-              <span className="h-1 w-1 rounded-full bg-(--color-primary)" />
+            <label htmlFor={compact ? "filter-year-mobile" : "filter-year"} className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
+              <span className="h-1 w-1 rounded-full bg-(--color-primary)" aria-hidden="true" />
               Tahun
-            </span>
+            </label>
             <SearchableSelect
+              id={compact ? "filter-year-mobile" : "filter-year"}
               name="year"
               value={year}
               onChange={setYear}
@@ -101,23 +115,19 @@ function FilterForm({
         </div>
 
         <div className={cn("flex gap-3", compact ? "mt-8" : "mt-4")}>
-          <Button type="button" variant="outline" className="h-11 flex-1 rounded-2xl border-[#d1d9e6] font-bold text-[#5f5957] hover:bg-slate-50" onClick={() => setShowResetConfirm(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!hasActiveFilter}
+            className="h-11 flex-1 rounded-2xl border-[#d1d9e6] font-bold text-[#5f5957] hover:bg-slate-50"
+            onClick={handleReset}
+          >
             Reset
           </Button>
           <Button type="submit" className="h-11 flex-1 rounded-2xl bg-(--color-primary) font-bold text-white shadow-lg shadow-(--color-primary)/20">
             Terapkan
           </Button>
         </div>
-
-        <ConfirmationDialog
-          open={showResetConfirm}
-          onOpenChange={setShowResetConfirm}
-          title="Reset Filter?"
-          description="Tindakan ini akan menghapus semua filter yang Anda pilih dan mengembalikan daftar dataset ke kondisi awal."
-          confirmLabel="Ya, Reset Filter"
-          cancelLabel="Batal"
-          onConfirm={handleReset}
-        />
       </div>
 
       {compact && (
@@ -136,7 +146,7 @@ function FilterForm({
 export function FilterPanel({ options, activeFilters, pageSize }: FilterPanelProps) {
   return (
     <aside className="hidden min-w-0 lg:block" aria-label="Filter dataset">
-      <Card className="sticky top-44 z-30 min-w-0 p-5">
+      <Card className="sticky top-[calc(var(--portal-header-h,96px)+1rem)] z-30 min-w-0 p-5">
         <h2 className="m-0 font-(family-name:--font-heading) text-3xl font-semibold leading-tight">
           Filter Dataset
         </h2>
@@ -150,6 +160,8 @@ export function FilterPanel({ options, activeFilters, pageSize }: FilterPanelPro
 }
 
 export function MobileFilterDrawer({ options, activeFilters, pageSize }: FilterPanelProps) {
+  const activeCount = [activeFilters.topic, activeFilters.organization, activeFilters.year].filter(Boolean).length;
+
   return (
     <div className="lg:hidden">
       <Sheet>
@@ -157,6 +169,11 @@ export function MobileFilterDrawer({ options, activeFilters, pageSize }: FilterP
           <Button variant="secondary" className="h-12 w-full rounded-2xl border border-[#d1d9e6] bg-white text-base font-bold shadow-sm transition-all hover:bg-slate-50">
             <SlidersHorizontal className="mr-2 size-5 text-(--color-primary)" />
             Tampilkan Filter Dataset
+            {activeCount > 0 ? (
+              <span className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-(--color-primary) px-2 py-0.5 text-xs font-bold text-white">
+                {activeCount}
+              </span>
+            ) : null}
           </Button>
         </SheetTrigger>
         <SheetContent side="right" className="flex flex-col gap-0 p-0 sm:max-w-md">

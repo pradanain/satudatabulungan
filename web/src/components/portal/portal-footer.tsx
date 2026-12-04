@@ -180,6 +180,7 @@ export function PortalFooter() {
                     .filter((item) => item.label !== "Website")
                     .map((item) => {
                       const Icon = item.icon;
+                      const isMailto = item.href.startsWith("mailto:");
                       return (
                         <a
                           key={item.label}
@@ -187,8 +188,8 @@ export function PortalFooter() {
                           className="group flex size-10 items-center justify-center rounded-full border border-white/20 bg-white/5 transition hover:bg-(--color-accent-gold) hover:text-[#0a132b]"
                           aria-label={item.label}
                           title={item.label}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          target={isMailto ? undefined : "_blank"}
+                          rel={isMailto ? undefined : "noopener noreferrer"}
                         >
                           <Icon className="size-5" />
                         </a>

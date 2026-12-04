@@ -74,7 +74,7 @@ export function FaqInteractiveSection({ sections }: FaqInteractiveSectionProps) 
       <div className="grid gap-10 lg:grid-cols-[320px_minmax(0,1fr)]">
         {/* Sidebar (Matching FilterPanel Style) */}
         <aside className="space-y-4">
-          <Card className="sticky top-44 p-6 border-(--color-border) shadow-sm">
+          <Card className="sticky top-[calc(var(--portal-header-h,96px)+1rem)] p-6 border-(--color-border) shadow-sm">
             <h2 className="m-0 font-(family-name:--font-heading) text-3xl font-semibold leading-tight text-(--color-text)">
               Filter Bantuan
             </h2>

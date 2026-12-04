@@ -16,6 +16,7 @@ import {
   AlertCircle,
   Info,
   Database,
+  Download,
   FileUp,
   CalendarDays,
 } from "lucide-react";
@@ -36,6 +37,16 @@ import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { ToastNotification } from "@/components/ui/toast-popup";
 import { uploadFileWithProgress } from "@/lib/utils/upload-with-progress";
 import { UploadProgressModal, type FileProgress } from "@/components/internal/upload-progress-modal";
+import {
+  SpreadsheetPreviewConfigurator,
+  type SpreadsheetConfigState,
+} from "@/components/internal/spreadsheet-preview-configurator";
+import {
+  buildDatasetPreviewFromSheet,
+  parseWorkbookFromBuffer,
+  type ParsedWorkbook,
+} from "@/lib/utils/excel-parser";
+import { downloadStandardExcelTemplate } from "@/lib/utils/excel-template";
 import { normalizeSpreadsheetRows } from "@/lib/utils/spreadsheet";
 
 // ——— Searchable Dropdown / Select Component ————————————————————
@@ -671,6 +682,42 @@ export function InternalDatasetForm({
   const [parsedPreview, setParsedPreview] = useState<DatasetPreview | null>(
     dataset?.preview ?? null,
   );
+  const [parsedWorkbook, setParsedWorkbook] = useState<ParsedWorkbook | null>(null);
+  const [spreadsheetConfig, setSpreadsheetConfig] = useState<SpreadsheetConfigState>({
+    sheetIndex: 0,
+    headerStartRow: 0,
+    headerEndRow: 0,
+    forwardFillMergedData: true,
+    skipSummaryRows: false,
+  });
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
+
+  const handleSpreadsheetConfigChange = (nextConfig: SpreadsheetConfigState) => {
+    setSpreadsheetConfig(nextConfig);
+    const activeSheet = parsedWorkbook?.sheets[nextConfig.sheetIndex];
+    if (activeSheet) {
+      setParsedPreview(
+        buildDatasetPreviewFromSheet(activeSheet, {
+          headerStartRow: nextConfig.headerStartRow,
+          headerEndRow: nextConfig.headerEndRow,
+          forwardFillMergedData: nextConfig.forwardFillMergedData,
+          skipSummaryRows: nextConfig.skipSummaryRows,
+        }),
+      );
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    setIsDownloadingTemplate(true);
+    try {
+      await downloadStandardExcelTemplate();
+    } catch (err) {
+      console.error("Gagal membuat template Excel:", err);
+      setErrorMessage("Gagal mengunduh template Excel standar.");
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
+  };
 
   const isCreate = mode === "create";
 
@@ -756,9 +803,35 @@ export function InternalDatasetForm({
       };
       base64Reader.readAsDataURL(selectedFile);
 
-      if ((cleanExt === "CSV" || cleanExt === "XLSX") && !parsedPreview) {
-        void readRowsForPreview(selectedFile, cleanExt)
-          .then((rows) => setParsedPreview(convertRawRowsToDatasetPreview(rows)))
+      if (cleanExt === "CSV" || cleanExt === "XLSX") {
+        void selectedFile
+          .arrayBuffer()
+          .then((buffer) => parseWorkbookFromBuffer(buffer, cleanExt))
+          .then((workbook) => {
+            const firstSheet = workbook.sheets[0];
+            if (!firstSheet) {
+              return readRowsForPreview(selectedFile, cleanExt).then((rows) => {
+                setParsedPreview(convertRawRowsToDatasetPreview(rows));
+              });
+            }
+            const nextConfig: SpreadsheetConfigState = {
+              sheetIndex: 0,
+              headerStartRow: firstSheet.detectedHeaderStart,
+              headerEndRow: firstSheet.detectedHeaderEnd,
+              forwardFillMergedData: true,
+              skipSummaryRows: false,
+            };
+            setParsedWorkbook(workbook);
+            setSpreadsheetConfig(nextConfig);
+            setParsedPreview(
+              buildDatasetPreviewFromSheet(firstSheet, {
+                headerStartRow: nextConfig.headerStartRow,
+                headerEndRow: nextConfig.headerEndRow,
+                forwardFillMergedData: nextConfig.forwardFillMergedData,
+                skipSummaryRows: nextConfig.skipSummaryRows,
+              }),
+            );
+          })
           .catch((err) => {
             console.error("Gagal parse berkas untuk pratinjau tabel:", err);
           });
@@ -772,6 +845,7 @@ export function InternalDatasetForm({
     setFormFiles((prev) => prev.filter((_, i) => i !== index));
     if (formFiles.length <= 1) {
       setParsedPreview(null);
+      setParsedWorkbook(null);
     }
   };
 
@@ -1139,9 +1213,20 @@ export function InternalDatasetForm({
         <div className="p-6 space-y-5">
           {/* Upload area */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1">
-              Unggah File Dataset <span className="text-red-500">*</span>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1">
+                Unggah File Dataset <span className="text-red-500">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => void handleDownloadTemplate()}
+                disabled={isDownloadingTemplate}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
+              >
+                <Download className="size-3.5" />
+                {isDownloadingTemplate ? "Menyiapkan Template…" : "Unduh Template Excel Standar (.xlsx)"}
+              </button>
+            </div>
             <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#d6ddeb] bg-gray-50/50 p-8 text-center transition hover:bg-gray-50 hover:border-[#4b7fe0]/40">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50">
                 <FileUp className="size-5 text-[#4b7fe0]" />
@@ -1209,70 +1294,13 @@ export function InternalDatasetForm({
             </div>
           )}
 
-          {/* Data Visual Table Preview */}
-          {parsedPreview && parsedPreview.rows.length > 0 && (
-            <div className="rounded-2xl border border-blue-100 bg-[#f7faff] p-4 shadow-xs animate-in fade-in duration-200">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#1e2f52] mb-3 flex items-center gap-2">
-                <span className="size-2 rounded-full bg-green-500 animate-pulse shrink-0" />
-                Pratinjau Data ({parsedPreview.rows.length} baris)
-              </h4>
-              <div className="overflow-x-auto rounded-xl border border-gray-150 bg-white">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-gray-50 text-[#5f7398] uppercase text-[10px] font-bold tracking-wider border-b border-gray-150">
-                      {parsedPreview.columns && parsedPreview.columns.length > 0 ? (
-                        parsedPreview.columns.map((col) => (
-                          <th key={col.key} className={`px-4 py-2.5 font-semibold ${col.isNumeric ? "text-right" : "text-left"}`}>
-                            {col.label}
-                          </th>
-                        ))
-                      ) : (
-                        <>
-                          <th className="px-4 py-2.5 text-left font-semibold">Wilayah / Kecamatan</th>
-                          {parsedPreview.rows[0].male !== undefined && <th className="px-4 py-2.5 text-right font-semibold">Laki-laki</th>}
-                          {parsedPreview.rows[0].female !== undefined && <th className="px-4 py-2.5 text-right font-semibold">Perempuan</th>}
-                          <th className="px-4 py-2.5 text-right font-semibold">Total</th>
-                          {parsedPreview.rows[0].values && Object.keys(parsedPreview.rows[0].values).slice(0, 3).map((k) => (
-                            <th key={k} className="px-4 py-2.5 text-left font-semibold">{k}</th>
-                          ))}
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parsedPreview.rows.slice(0, 5).map((row, i) => (
-                      <tr key={i} className="border-b border-gray-100 last:border-0 hover:bg-[#f5f8ff] transition-colors">
-                        {parsedPreview.columns && parsedPreview.columns.length > 0 ? (
-                          parsedPreview.columns.map((col) => {
-                            if (col.key === "area") return <td key={col.key} className="px-4 py-2.5 font-medium text-gray-800">{row.area}</td>;
-                            if (col.key === "male") return <td key={col.key} className="px-4 py-2.5 text-right tabular-nums text-gray-600">{(row.male ?? 0).toLocaleString("id-ID")}</td>;
-                            if (col.key === "female") return <td key={col.key} className="px-4 py-2.5 text-right tabular-nums text-gray-600">{(row.female ?? 0).toLocaleString("id-ID")}</td>;
-                            if (col.key === "total") return <td key={col.key} className="px-4 py-2.5 text-right font-semibold tabular-nums text-gray-800">{(row.total ?? 0).toLocaleString("id-ID")}</td>;
-                            const cellValue = row.values?.[col.key] ?? "";
-                            const isNum = typeof cellValue === "number";
-                            return <td key={col.key} className={`px-4 py-2.5 text-gray-600 ${isNum ? "text-right font-medium tabular-nums" : "text-left"}`}>{isNum ? cellValue.toLocaleString("id-ID") : String(cellValue)}</td>;
-                          })
-                        ) : (
-                          <>
-                            <td className="px-4 py-2.5 font-medium text-gray-800">{row.area}</td>
-                            {row.male !== undefined && <td className="px-4 py-2.5 text-right tabular-nums text-gray-600">{row.male.toLocaleString("id-ID")}</td>}
-                            {row.female !== undefined && <td className="px-4 py-2.5 text-right tabular-nums text-gray-600">{row.female.toLocaleString("id-ID")}</td>}
-                            <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-gray-800">{row.total.toLocaleString("id-ID")}</td>
-                            {row.values && Object.entries(row.values).slice(0, 3).map(([k, v]) => (
-                              <td key={k} className="px-4 py-2.5 text-gray-600">{String(v)}</td>
-                            ))}
-                          </>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {parsedPreview.rows.length > 5 && (
-                <p className="text-[10px] text-gray-500 mt-2 italic">Menampilkan 5 baris pertama.</p>
-              )}
-            </div>
-          )}
+          {/* Data Visual Table Preview & Excel Configurator */}
+          <SpreadsheetPreviewConfigurator
+            workbook={parsedWorkbook}
+            config={spreadsheetConfig}
+            preview={parsedPreview}
+            onConfigChange={handleSpreadsheetConfigChange}
+          />
         </div>
       </Card>
 

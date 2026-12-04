@@ -2,15 +2,15 @@ import type { InternalNavKey, InternalPermission, InternalRole, InternalSession 
 
 export function normalizeInternalRole(role: string): InternalRole {
   switch (role) {
-    case "admin":
-      return "sekretariat";
     case "operator":
     case "operator_opd":
       return "produsen";
+    case "admin":
     case "sekretariat":
     case "pembina":
     case "walidata":
     case "produsen":
+    case "viewer":
       return role;
     default:
       return "produsen";
@@ -22,6 +22,79 @@ export function normalizeInternalRole(role: string): InternalRole {
 // ---------------------------------------------------------------------------
 
 export const internalRolePermissions: Record<InternalRole, InternalPermission[]> = {
+  admin: [
+    "dataset.view_all",
+    "dataset.view_own_opd",
+    "dataset.create_own_opd",
+    "dataset.edit_draft_own_opd",
+    "dataset.upload_file",
+    "dataset.edit_metadata",
+    "dataset.submit",
+    "dataset.review",
+    "dataset.add_review_note",
+    "dataset.request_revision",
+    "dataset.approve",
+    "dataset.publish",
+    "dataset.unpublish",
+    "dataset.archive",
+    "dataset.restore_from_archive",
+    "dataset.delete_permanent",
+    "dataset.delete_draft_own_opd",
+    "monitoring.view_all",
+    "monitoring.view_own_opd",
+    "monitoring.create_evaluation_note",
+    "monitoring.create_issue_note",
+    "monitoring.assign_follow_up",
+    "priority_data.view",
+    "priority_data.manage",
+    "priority_data.propose",
+    "forum.view",
+    "forum.manage",
+    "standard_data.view",
+    "standard_data.manage",
+    "standard_data.recommend",
+    "master_data.view_topics",
+    "master_data.manage_topics",
+    "master_data.view_organizations",
+    "master_data.manage_organizations",
+    "portal.manage_settings",
+    "portal.manage_integrations",
+    "portal.manage_users",
+    "audit.view_all",
+    "audit.view_own",
+    "notifications.view",
+    "profile.view",
+    "help.view",
+    "content.view_all",
+    "content.view_own_opd",
+    "content.create_own_opd",
+    "content.edit_own_draft",
+    "content.upload_file",
+    "content.submit",
+    "content.review",
+    "content.approve",
+    "content.publish",
+    "content.unpublish",
+    "content.archive",
+    "content.manage_all",
+    "news.view",
+    "news.manage",
+    "news.create_own_opd",
+    "news.edit_own_draft",
+    "news.submit",
+    "regulation.view",
+    "regulation.manage",
+    "technical_guide.view",
+    "technical_guide.manage",
+    "infographic.view_all",
+    "infographic.view_own_opd",
+    "infographic.create_own_opd",
+    "infographic.manage_all",
+    "digital_publication.view_all",
+    "digital_publication.view_own_opd",
+    "digital_publication.create_own_opd",
+    "digital_publication.manage_all",
+  ],
   sekretariat: [
     "dataset.view_all",
     "dataset.view_own_opd",
@@ -166,6 +239,24 @@ export const internalRolePermissions: Record<InternalRole, InternalPermission[]>
     "digital_publication.view_own_opd",
     "digital_publication.create_own_opd",
   ],
+  viewer: [
+    "dataset.view_all",
+    "monitoring.view_all",
+    "priority_data.view",
+    "forum.view",
+    "standard_data.view",
+    "master_data.view_topics",
+    "master_data.view_organizations",
+    "notifications.view",
+    "profile.view",
+    "help.view",
+    "content.view_all",
+    "news.view",
+    "regulation.view",
+    "technical_guide.view",
+    "infographic.view_all",
+    "digital_publication.view_all",
+  ],
 };
 
 const _permissionCache = new Map<InternalRole, ReadonlySet<InternalPermission>>();
@@ -253,38 +344,42 @@ export const internalNavLabels: Record<InternalNavKey, string> = {
 };
 
 export const internalRoleLabels: Record<InternalRole, string> = {
+  admin: "Admin",
   sekretariat: "Sekretariat",
   pembina: "Pembina",
   walidata: "Walidata",
   produsen: "Produsen",
+  viewer: "Viewer",
 };
 
 export function getDisplayOrganizationName(session: InternalSession): string {
+  if (session.role === "admin") return session.organizationName || "Administrator Portal";
   if (session.role === "sekretariat") return "Bappeda Litbang";
   if (session.role === "walidata") return "DKIP";
   if (session.role === "pembina") return "BPS Bulungan";
+  if (session.role === "viewer") return session.organizationName || "Viewer";
   // For produsen, it should be the Perangkat Daerah name
   return session.organizationName || "Perangkat Daerah";
 }
 
 export const internalNavAccess: Record<InternalNavKey, InternalRole[]> = {
-  dashboard: ["sekretariat", "pembina", "walidata", "produsen"],
-  datasets: ["sekretariat", "pembina", "walidata", "produsen"],
-  review: ["sekretariat", "pembina", "walidata"],
-  monitoring: ["sekretariat", "pembina", "walidata"],
-  users: ["walidata"],
-  archive: ["sekretariat", "pembina", "walidata"],
-  organizations: ["sekretariat", "pembina", "walidata"],
-  topics: ["sekretariat", "pembina", "walidata"],
-  notifications: ["sekretariat", "pembina", "walidata", "produsen"],
-  workflowHistory: ["sekretariat", "pembina", "walidata"],
-  settings: ["walidata"],
-  profile: ["sekretariat", "pembina", "walidata", "produsen"],
-  help: ["sekretariat", "pembina", "walidata", "produsen"],
-  integrations: ["walidata"],
-  berita: ["sekretariat", "pembina", "walidata", "produsen"],
-  bukuDigital: ["sekretariat", "pembina", "walidata", "produsen"],
-  infografis: ["sekretariat", "pembina", "walidata", "produsen"],
+  dashboard: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  datasets: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  review: ["admin", "sekretariat", "pembina", "walidata"],
+  monitoring: ["admin", "sekretariat", "pembina", "walidata", "viewer"],
+  users: ["admin", "walidata"],
+  archive: ["admin", "sekretariat", "pembina", "walidata"],
+  organizations: ["admin", "sekretariat", "pembina", "walidata", "viewer"],
+  topics: ["admin", "sekretariat", "pembina", "walidata", "viewer"],
+  notifications: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  workflowHistory: ["admin", "sekretariat", "pembina", "walidata"],
+  settings: ["admin", "walidata"],
+  profile: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  help: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  integrations: ["admin", "walidata"],
+  berita: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  bukuDigital: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
+  infografis: ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"],
 };
 
 const pathMapping: Array<{ prefix: string; navKey: InternalNavKey }> = [
@@ -313,6 +408,7 @@ const apiPathMapping: Array<{ prefix: string; navKey: InternalNavKey }> = [
   { prefix: "/api/internal/workflow/transition", navKey: "datasets" },
   { prefix: "/api/internal/profile", navKey: "profile" },
   { prefix: "/api/internal/settings", navKey: "settings" },
+  { prefix: "/api/internal/users", navKey: "users" },
 ];
 
 function bytesToBase64(value: Uint8Array): string {

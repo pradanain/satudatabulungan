@@ -48,8 +48,10 @@ export function ToastNotification({
 
   return (
     <div
+      role={type === "error" ? "alert" : "status"}
+      aria-live={type === "error" ? "assertive" : "polite"}
       className={cn(
-        "fixed top-6 right-6 z-55 max-w-sm w-full transition-all duration-300 ease-out transform",
+        "fixed top-6 inset-x-4 sm:left-auto sm:right-6 z-[60] sm:max-w-sm sm:w-full transition-all duration-300 ease-out transform",
         "translate-x-0 opacity-100 pointer-events-auto",
       )}
     >

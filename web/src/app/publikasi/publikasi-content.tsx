@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -19,7 +18,6 @@ import {
 import { SectionHeading } from "@/components/portal/section-heading";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { NewsDisplayControls } from "@/components/portal/news-display-controls";
 import { NewsPaginationControls } from "@/components/portal/news-pagination-controls";
@@ -177,7 +175,6 @@ function PublicationNewsCard({ item }: { item: PortalNewsItem }) {
 }
 
 function PublicationCatalogCard({ item, view }: { item: PublicationCatalogItem; view: PublicationView }) {
-  const [showConfirm, setShowConfirm] = useState(false);
   const isInfografis = view === "infografis";
   const isBukuDigital = view === "buku-digital";
   const isRegulasi = view === "regulasi";
@@ -262,38 +259,18 @@ function PublicationCatalogCard({ item, view }: { item: PublicationCatalogItem; 
                 </Link>
               </Button>
               {item.downloadHref && !isInfografis ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="h-9 w-9 rounded-lg p-0"
-                    onClick={() => setShowConfirm(true)}
+                <Button asChild variant="secondary" size="sm" className="h-9 w-9 rounded-lg p-0">
+                  <a
+                    href={item.downloadHref}
+                    download
+                    target="_blank"
+                    rel="noreferrer"
                     aria-label={downloadLabel}
                     title={downloadLabel}
                   >
                     <Download className="size-4" />
-                  </Button>
-                  <ConfirmationDialog
-                    open={showConfirm}
-                    onOpenChange={setShowConfirm}
-                    title="Unduh Dokumen?"
-                    description={`Anda akan mengunduh dokumen "${item.title}". Apakah Anda yakin ingin melanjutkan?`}
-                    confirmLabel="Unduh"
-                    cancelLabel="Batal"
-                    onConfirm={() => {
-                      const link = document.createElement("a");
-                      link.href = item.downloadHref!;
-                      link.setAttribute("download", "");
-                      link.setAttribute("target", "_blank");
-                      link.setAttribute("rel", "noreferrer");
-                      document.body.appendChild(link);
-                      link.click();
-                      document.body.removeChild(link);
-                      setShowConfirm(false);
-                    }}
-                  />
-                </>
+                  </a>
+                </Button>
               ) : null}
             </div>
           ) : (
@@ -384,6 +361,7 @@ export function PublikasiContent({
             page: "1",
           }}
           submitLabel="Cari Publikasi"
+          enableAutocomplete={false}
         />
       </section>
 

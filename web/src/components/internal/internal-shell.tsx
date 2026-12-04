@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -13,6 +13,7 @@ import {
   CircleHelp,
   ClipboardCheck,
   Database,
+  ExternalLink,
   History,
   ImageIcon,
   LayoutDashboard,
@@ -23,6 +24,7 @@ import {
   Tags,
   UserCircle2,
   Users,
+  X,
 } from "lucide-react";
 import { InternalLogoutButton } from "@/components/internal/internal-logout-button";
 import { InternalNotificationPopover } from "@/components/internal/internal-notification-popover";
@@ -147,6 +149,7 @@ type SidebarContentProps = {
   isCollapsed: boolean;
   session: InternalSession;
   onNavigate: () => void;
+  onCloseMobile?: () => void;
 };
 
 function SidebarContent({
@@ -155,6 +158,7 @@ function SidebarContent({
   isCollapsed,
   session,
   onNavigate,
+  onCloseMobile,
 }: SidebarContentProps) {
   return (
     <div className="flex h-full flex-col bg-white">
@@ -177,6 +181,18 @@ function SidebarContent({
             height={32}
             className="size-8"
           />
+        )}
+        {onCloseMobile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onCloseMobile}
+            aria-label="Tutup menu navigasi"
+            className="lg:hidden text-[var(--color-muted)] hover:text-[var(--color-text)]"
+          >
+            <X className="size-5" />
+          </Button>
         )}
       </div>
 
@@ -206,8 +222,9 @@ function SidebarContent({
                     <Link
                       href={getHref(key)}
                       onClick={onNavigate}
+                      aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "group flex items-center rounded-lg border border-transparent transition-all duration-200 hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-primary)]",
+                        "group relative flex items-center rounded-lg border border-transparent transition-all duration-200 hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-primary)]",
                         isCollapsed ? "justify-center py-2.5" : "gap-3 px-3 py-2",
                         isActive
                           ? "bg-[var(--color-surface-soft)] text-[var(--color-primary)] font-semibold shadow-sm"
@@ -282,6 +299,17 @@ export function InternalShell({ session, activeKey, children }: InternalShellPro
     emitSidebarStorageChange();
   };
 
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileOpen]);
+
   const navKeys = getVisibleNavKeys(session.role);
   const visibleNavSet = new Set(navKeys);
   const groupedNav = navGroups
@@ -296,7 +324,7 @@ export function InternalShell({ session, activeKey, children }: InternalShellPro
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "hidden border-r border-[var(--color-border)] bg-white transition-all duration-300 xl:block sticky top-0 h-screen",
+          "hidden border-r border-[var(--color-border)] bg-white transition-all duration-300 lg:block sticky top-0 h-screen",
           isCollapsed ? "w-[72px]" : "w-[280px]"
         )}
       >
@@ -312,22 +340,28 @@ export function InternalShell({ session, activeKey, children }: InternalShellPro
       {/* Mobile Drawer Overlay */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm xl:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden transition-opacity"
           onClick={() => setIsMobileOpen(false)}
+          aria-hidden="true"
         />
       )}
       <aside
+        role="dialog"
+        aria-modal={isMobileOpen ? true : undefined}
+        aria-label="Menu navigasi internal"
+        inert={!isMobileOpen ? true : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-[280px] -translate-x-full border-r border-[var(--color-border)] bg-white transition-transform duration-300 xl:hidden",
+          "fixed inset-y-0 left-0 z-50 w-[280px] -translate-x-full border-r border-[var(--color-border)] bg-white transition-transform duration-300 lg:hidden",
           isMobileOpen && "translate-x-0"
         )}
       >
         <SidebarContent
           activeKey={activeKey}
           groupedNav={groupedNav}
-          isCollapsed={isCollapsed}
+          isCollapsed={false}
           session={session}
           onNavigate={() => setIsMobileOpen(false)}
+          onCloseMobile={() => setIsMobileOpen(false)}
         />
       </aside>
 
@@ -340,9 +374,9 @@ export function InternalShell({ session, activeKey, children }: InternalShellPro
             <Button
               variant="ghost"
               size="icon"
-              className="xl:hidden -ml-2 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              className="lg:hidden -ml-2 text-[var(--color-muted)] hover:text-[var(--color-text)]"
               onClick={() => setIsMobileOpen(true)}
-              aria-label="Toggle Menu"
+              aria-label="Buka menu navigasi"
             >
               <Menu className="size-5" />
             </Button>
@@ -351,9 +385,9 @@ export function InternalShell({ session, activeKey, children }: InternalShellPro
             <Button
               variant="ghost"
               size="icon"
-              className="hidden xl:flex -ml-2 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+              className="hidden lg:flex -ml-2 text-[var(--color-muted)] hover:text-[var(--color-text)]"
               onClick={toggleSidebar}
-              aria-label={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+              aria-label={isCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
             >
               <Menu className="size-5" />
             </Button>
@@ -370,6 +404,17 @@ export function InternalShell({ session, activeKey, children }: InternalShellPro
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="hidden md:inline-flex gap-1.5 text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+            >
+              <Link href="/" target="_blank" rel="noopener noreferrer">
+                <span>Portal Publik</span>
+                <ExternalLink className="size-3.5" />
+              </Link>
+            </Button>
             {canAccessNav(session.role, "help") && (
               <Button asChild variant="ghost" size="icon" className="text-[var(--color-muted)] hover:text-[var(--color-text)] relative">
                 <Link href="/internal/help" aria-label="Bantuan & FAQ">

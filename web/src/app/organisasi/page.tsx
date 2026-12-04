@@ -227,6 +227,7 @@ export default async function OrganisasiPage({ searchParams }: OrganisasiPagePro
         action="/organisasi"
         defaultValue={searchQuery}
         placeholder="Cari nama OPD, website, alamat, email, atau kontak..."
+        enableAutocomplete={false}
       />
 
       <section>

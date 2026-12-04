@@ -162,7 +162,7 @@ export default function LayananDataHubPage() {
               <div className="rounded-2xl bg-white/5 p-6 backdrop-blur-sm border border-white/10">
                 <Zap className="size-8 text-amber-400 mb-4" />
                 <h4 className="font-bold text-lg">Data Akurat</h4>
-                <p className="mt-2 text-sm text-slate-400">Seluruh dataset telah melalui verifikasi Walidata and Pembina Data (BPS).</p>
+                <p className="mt-2 text-sm text-slate-400">Seluruh dataset telah melalui verifikasi Walidata dan Pembina Data (BPS).</p>
               </div>
             </div>
           </div>

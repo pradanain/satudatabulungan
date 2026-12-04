@@ -62,7 +62,7 @@ export function PublicationTable({
       ),
     },
     {
-      key: "organization",
+      key: "organizationName",
       header: "OPD / Sumber",
       render: (pub) => (
         <div className="min-w-[140px]">
@@ -80,7 +80,7 @@ export function PublicationTable({
       ),
     },
     {
-      key: "lastUpdated",
+      key: "updatedAt",
       header: "Terakhir Diperbarui",
       render: (pub) => (
         <div className="whitespace-nowrap text-[var(--color-muted)] font-medium">

@@ -1,12 +1,9 @@
-import { Plus } from "lucide-react";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { loadInternalPortalStore } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
-import { hasPermission } from "@/lib/utils/internal-auth";
 import { OpdTable } from "./opd-table";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +11,6 @@ export const dynamic = "force-dynamic";
 export default async function InternalOrganizationsPage() {
   const session = await requireInternalSession("organizations");
   const store = await loadInternalPortalStore();
-
-  const canManage = hasPermission(session, "master_data.manage_organizations");
 
   // Count real datasets per organization
   const datasetCountByOrg = new Map<string, number>();
@@ -41,12 +36,9 @@ export default async function InternalOrganizationsPage() {
         <OpdTable
           organizations={orgsWithCounts}
           actionButton={
-            canManage ? (
-              <Button size="sm" className="gap-1.5 bg-[var(--color-primary)] hover:bg-[#8f1717] text-white">
-                <Plus className="size-4" />
-                Tambah OPD
-              </Button>
-            ) : undefined
+            <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">
+              Referensi Master OPD
+            </Badge>
           }
         />
       </Card>

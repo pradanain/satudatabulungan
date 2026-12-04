@@ -59,6 +59,7 @@ export interface DatasetPreviewRow {
 export interface DatasetPreviewColumn {
   key: string;
   label: string;
+  group?: string;
   isNumeric?: boolean;
 }
 
@@ -75,6 +76,7 @@ export interface DatasetPreview {
   columns?: DatasetPreviewColumn[];
   chartTitle?: string;
   chartUnit?: string;
+  sheetName?: string;
 }
 
 export interface Dataset {

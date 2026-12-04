@@ -24,6 +24,8 @@ interface SearchBarProps {
   submitLabel?: string;
   /** Accessible label for screen readers */
   srLabel?: string;
+  /** Enable dataset autocomplete suggestions (default: true) */
+  enableAutocomplete?: boolean;
 }
 
 export function SearchBar({
@@ -34,13 +36,20 @@ export function SearchBar({
   className = "",
   submitLabel = "Cari",
   srLabel,
+  enableAutocomplete = true,
 }: SearchBarProps) {
   const [query, setQuery] = useState(defaultValue);
+  const [prevDefaultValue, setPrevDefaultValue] = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+
+  if (prevDefaultValue !== defaultValue) {
+    setPrevDefaultValue(defaultValue);
+    setQuery(defaultValue);
+  }
 
   // Close suggestions when clicking outside
   useEffect(() => {
@@ -55,6 +64,10 @@ export function SearchBar({
 
   // Fetch suggestions with debounce
   useEffect(() => {
+    if (!enableAutocomplete) {
+      return;
+    }
+
     const timer = setTimeout(async () => {
       if (query.length >= 2) {
         setIsLoading(true);
@@ -75,7 +88,7 @@ export function SearchBar({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, enableAutocomplete]);
 
   const handleSelect = (slug: string) => {
     setIsOpen(false);
@@ -83,7 +96,7 @@ export function SearchBar({
   };
 
   return (
-    <div ref={containerRef} className={cn("relative z-40", className)}>
+    <div ref={containerRef} className={cn("relative z-30", className)}>
       <form
         action={action}
         method="get"
@@ -106,7 +119,12 @@ export function SearchBar({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => query.length >= 2 && setIsOpen(true)}
+            onFocus={() => enableAutocomplete && query.length >= 2 && setIsOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setIsOpen(false);
+              }
+            }}
             placeholder={placeholder}
             aria-label={srLabel ?? placeholder}
             autoComplete="off"
@@ -115,7 +133,7 @@ export function SearchBar({
           {isLoading && <Loader2 className="absolute right-5 size-5 animate-spin text-[var(--color-primary)]" />}
 
           {/* Dropdown Suggestions */}
-          {isOpen && suggestions.length > 0 && (
+          {enableAutocomplete && isOpen && suggestions.length > 0 && (
             <div className="absolute left-0 right-0 top-full z-[100] mt-2 max-h-[400px] overflow-y-auto rounded-3xl border border-[var(--color-border)] bg-white/95 p-2 shadow-[0_20px_40px_rgba(33,41,52,0.15)] backdrop-blur-xl animate-in fade-in slide-in-from-top-2">
               <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[var(--color-muted)]">
                 Saran Dataset
@@ -123,6 +141,7 @@ export function SearchBar({
               {suggestions.map((item) => (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => handleSelect(item.slug)}
                   className="flex w-full flex-col gap-1 rounded-2xl p-3 text-left transition-colors hover:bg-[var(--color-surface-soft)]"
                 >

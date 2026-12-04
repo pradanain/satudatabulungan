@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { updateInternalPassword } from "@/lib/services/internal-store";
-import { getInternalSessionFromCookieHeader } from "@/lib/utils/internal-auth-server";
+import {
+  applyInternalSessionCookie,
+  getInternalSessionFromCookieHeader,
+} from "@/lib/utils/internal-auth-server";
 
 type PasswordPayload = {
   currentPassword?: string;
@@ -60,12 +63,20 @@ export async function POST(request: Request) {
 
     await updateInternalPassword(session, currentPassword, nextPassword);
 
-    return NextResponse.json({
+    const updatedSession = {
+      ...session,
+      mustChangePassword: false,
+    };
+
+    const response = NextResponse.json({
       success: true,
+      mustChangePassword: false,
     });
+
+    return await applyInternalSessionCookie(response, updatedSession, request);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Gagal memperbarui password.";
-    const status = message.includes("sesuai") ? 400 : 500;
+    const status = message.includes("sesuai") || message.includes("sama") ? 400 : 500;
     return NextResponse.json(
       {
         success: false,

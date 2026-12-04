@@ -12,10 +12,14 @@ interface PortalPageShellProps {
 export function PortalPageShell({ activeMenu = "none", children, mainClassName }: PortalPageShellProps) {
   return (
     <div className="page-shell">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-xl focus:bg-(--color-primary) focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Lewati ke konten utama
+      </a>
       <PortalHeader activeMenu={activeMenu} />
-      {/* Spacer to offset the fixed header */}
-      <div className="portal-header-spacer" />
-      <main className={cn("portal-shell flex min-h-0 flex-1 flex-col gap-4 py-4 sm:gap-5 sm:py-5", mainClassName)}>
+      <main id="main-content" className={cn("portal-shell flex min-h-0 flex-1 flex-col gap-4 py-4 sm:gap-5 sm:py-5", mainClassName)}>
         {children}
       </main>
       <PortalFooter />

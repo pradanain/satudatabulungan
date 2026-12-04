@@ -125,9 +125,9 @@ export function ClientDataTable<T extends object>({
   return (
     <div className="flex flex-col w-full">
       {(searchable || actionButton) && (
-        <div className="border-b border-[var(--color-border)] p-4 flex items-center justify-between gap-4 bg-[var(--color-surface-soft)]/20">
+        <div className="border-b border-[var(--color-border)] p-4 flex flex-col items-stretch sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 bg-[var(--color-surface-soft)]/20">
           {searchable ? (
-            <div className="relative flex-1 max-w-sm">
+            <div className="relative flex-1 sm:max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--color-muted)]" />
               <Input
                 value={searchQuery}
@@ -136,6 +136,7 @@ export function ClientDataTable<T extends object>({
                   setPage(1);
                 }}
                 placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
                 className="pl-9 h-9 border-[var(--color-border)] bg-white"
               />
             </div>
@@ -157,6 +158,16 @@ export function ClientDataTable<T extends object>({
               {columns.map((col) => (
                 <th
                   key={col.key}
+                  scope="col"
+                  aria-sort={
+                    col.sortable !== false
+                      ? sortKey === col.key
+                        ? sortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                      : undefined
+                  }
                   className={cn("px-5 py-3 font-bold select-none", col.className)}
                 >
                   {col.sortable !== false ? (
@@ -174,7 +185,7 @@ export function ClientDataTable<T extends object>({
                             <ArrowDown className="size-3 text-[var(--color-primary)]" />
                           )
                         ) : (
-                          <ArrowUpDown className="size-3 opacity-0 group-hover:opacity-50 transition-opacity" />
+                          <ArrowUpDown className="size-3 opacity-35 group-hover:opacity-75 transition-opacity" />
                         )}
                       </span>
                     </button>
@@ -217,7 +228,7 @@ export function ClientDataTable<T extends object>({
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-8 w-[70px] text-xs">
+            <SelectTrigger aria-label="Jumlah entri per halaman" className="h-8 w-[70px] text-xs">
               <SelectValue placeholder="10" />
             </SelectTrigger>
             <SelectContent>
@@ -227,6 +238,9 @@ export function ClientDataTable<T extends object>({
               <SelectItem value="50">50</SelectItem>
             </SelectContent>
           </Select>
+          <span className="text-xs sm:hidden">
+            {totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, totalItems)} / {totalItems}
+          </span>
           <span className="hidden sm:inline-block">
             Menampilkan {totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1} hingga {Math.min(safePage * pageSize, totalItems)} dari {totalItems} entri
           </span>

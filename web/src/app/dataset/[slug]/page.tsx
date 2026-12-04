@@ -327,17 +327,17 @@ export default async function DatasetDetailPage({ params }: DatasetDetailPagePro
                           <Icon className="size-4" />
                         </div>
                         <div className="grid gap-1 rounded-xl border border-[#e3e8f2] bg-[#fbfdff] px-4 py-3">
-                          <p className="m-0 text-[13px] leading-relaxed text-[#26211f]">
-                            <span className="font-medium text-[#44403e]">memperbarui dataset </span>
-                            <Link href={`/dataset/${dataset.slug}`} className="text-[#3869d9] underline underline-offset-2">
-                              {dataset.title}
-                            </Link>
+                          <p className="m-0 text-sm font-semibold leading-snug text-[#26211f]">
+                            {activity.title}
                           </p>
-                          <div className="mt-0.5 flex items-center gap-2">
+                          <p className="m-0 text-[13px] leading-relaxed text-[#44403e]">
+                            {activity.description}
+                          </p>
+                          <div className="mt-1 flex items-center gap-2">
                             <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${visual.badgeClassName}`}>
                               {visual.badgeLabel}
                             </span>
-                            <span className="text-sm text-(--color-muted)">{formatRelativeActivityDate(activity.date)}</span>
+                            <span className="text-xs text-(--color-muted)">{formatRelativeActivityDate(activity.date)}</span>
                           </div>
                         </div>
                       </article>

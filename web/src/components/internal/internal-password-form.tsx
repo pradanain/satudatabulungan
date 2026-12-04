@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Eye, EyeOff, Info, ShieldCheck, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, Check, Eye, EyeOff, Info, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,8 @@ function RequirementItem({ fulfilled, label }: { fulfilled: boolean; label: stri
   );
 }
 
-export function InternalPasswordForm() {
+export function InternalPasswordForm({ forcePasswordChange = false }: { forcePasswordChange?: boolean }) {
+  const router = useRouter();
   const [isPending, setIsPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -73,6 +75,13 @@ export function InternalPasswordForm() {
         nextPassword: "",
         confirmPassword: "",
       });
+
+      if (forcePasswordChange) {
+        router.push("/internal/dashboard");
+        router.refresh();
+      } else {
+        router.refresh();
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Gagal memperbarui password.");
     } finally {
@@ -89,27 +98,41 @@ export function InternalPasswordForm() {
         </div>
         
         <div className="p-5 space-y-5">
-          <div className="rounded-lg bg-blue-50 p-3 flex gap-3 text-blue-700 border border-blue-100">
-            <Info className="size-4 shrink-0 mt-0.5" />
-            <p className="text-xs leading-relaxed">
-              Password hanya berlaku untuk sesi lokal pengembangan. Autentikasi final akan mengikuti backend produksi CKAN.
-            </p>
-          </div>
+          {forcePasswordChange ? (
+            <div className="rounded-lg bg-amber-50 p-3.5 flex gap-3 text-amber-800 border border-amber-200">
+              <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-600" />
+              <div className="text-xs leading-relaxed">
+                <p className="font-bold">Wajib Ganti Password Default</p>
+                <p className="mt-0.5">
+                  Demi keamanan akun, Anda wajib mengganti password default sebelum dapat mengakses menu portal lainnya.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg bg-blue-50 p-3 flex gap-3 text-blue-700 border border-blue-100">
+              <Info className="size-4 shrink-0 mt-0.5" />
+              <p className="text-xs leading-relaxed">
+                Gunakan password yang kuat (minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, dan angka atau simbol).
+              </p>
+            </div>
+          )}
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-[var(--color-text)]">Password Saat Ini</label>
+              <label htmlFor="current-password" className="text-sm font-semibold text-[var(--color-text)]">Password Saat Ini</label>
               <div className="relative">
                 <Input
+                  id="current-password"
                   type={showCurrent ? "text" : "password"}
                   value={form.currentPassword}
                   onChange={(event) => setForm((current) => ({ ...current, currentPassword: event.target.value }))}
                   className="pr-10"
                 />
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setShowCurrent(!showCurrent)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  aria-label={showCurrent ? "Sembunyikan password saat ini" : "Tampilkan password saat ini"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                 >
                   {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -117,18 +140,20 @@ export function InternalPasswordForm() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-[var(--color-text)]">Password Baru</label>
+              <label htmlFor="next-password" className="text-sm font-semibold text-[var(--color-text)]">Password Baru</label>
               <div className="relative">
                 <Input
+                  id="next-password"
                   type={showNext ? "text" : "password"}
                   value={form.nextPassword}
                   onChange={(event) => setForm((current) => ({ ...current, nextPassword: event.target.value }))}
                   className="pr-10"
                 />
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setShowNext(!showNext)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                  aria-label={showNext ? "Sembunyikan password baru" : "Tampilkan password baru"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                 >
                   {showNext ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -136,8 +161,9 @@ export function InternalPasswordForm() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-[var(--color-text)]">Konfirmasi Password Baru</label>
+              <label htmlFor="confirm-password" className="text-sm font-semibold text-[var(--color-text)]">Konfirmasi Password Baru</label>
               <Input
+                id="confirm-password"
                 type="password"
                 value={form.confirmPassword}
                 onChange={(event) => setForm((current) => ({ ...current, confirmPassword: event.target.value }))}

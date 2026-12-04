@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/portal/section-heading";
 import { hasUsableResourceUrl } from "@/lib/utils/resource-links";
-import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 
 interface ResourceListProps {
   resources: DatasetResource[];
@@ -34,7 +33,6 @@ function isDownloadableResource(resource: DatasetResource): boolean {
 
 export function ResourceList({ resources }: ResourceListProps) {
   const [copiedResourceId, setCopiedResourceId] = useState<string | null>(null);
-  const [downloadResource, setDownloadResource] = useState<DatasetResource | null>(null);
 
   async function copyApiLink(resource: DatasetResource) {
     if (!hasUsableResourceUrl(resource.url)) {
@@ -115,16 +113,15 @@ export function ResourceList({ resources }: ResourceListProps) {
                     ) : null}
 
                     {hasUrl && isDownloadable ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="h-9 w-9 rounded-lg p-0"
-                        title="Unduh berkas"
-                        aria-label="Unduh berkas"
-                        onClick={() => setDownloadResource(resource)}
-                      >
-                        <Download className="size-4" />
+                      <Button asChild variant="secondary" size="sm" className="h-9 w-9 rounded-lg p-0">
+                        <a
+                          href={`/api/resources/download?url=${encodeURIComponent(resource.url)}&name=${encodeURIComponent(resource.name)}`}
+                          download
+                          title="Unduh berkas"
+                          aria-label={`Unduh berkas ${resource.name}`}
+                        >
+                          <Download className="size-4" />
+                        </a>
                       </Button>
                     ) : null}
 
@@ -161,29 +158,6 @@ export function ResourceList({ resources }: ResourceListProps) {
           })}
         </div>
       </Card>
-
-      <ConfirmationDialog
-        open={!!downloadResource}
-        onOpenChange={(open) => {
-          if (!open) setDownloadResource(null);
-        }}
-        title="Unduh Berkas?"
-        description={`Anda akan mengunduh berkas "${downloadResource?.name}" (${downloadResource?.sizeLabel || ""}) dalam format ${downloadResource?.format || ""}. Apakah Anda yakin ingin melanjutkan?`}
-        confirmLabel="Unduh"
-        cancelLabel="Batal"
-        onConfirm={() => {
-          if (downloadResource) {
-            const link = document.createElement("a");
-            const proxyUrl = `/api/resources/download?url=${encodeURIComponent(downloadResource.url)}&name=${encodeURIComponent(downloadResource.name)}`;
-            link.href = proxyUrl;
-            link.setAttribute("download", "");
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            setDownloadResource(null);
-          }
-        }}
-      />
     </section>
   );
 }

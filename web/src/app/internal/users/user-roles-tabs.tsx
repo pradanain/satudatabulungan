@@ -1,17 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { Check, X, Plus, ChevronDown, ChevronRight } from "lucide-react";
+import { Fragment, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, X, Plus, ChevronDown, ChevronRight, AlertTriangle } from "lucide-react";
 import { UserTable } from "./user-table";
+import { UserFormModal } from "./user-form-modal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ToastNotification } from "@/components/ui/toast-popup";
 import { internalRoleLabels, hasPermission } from "@/lib/utils/internal-auth";
 import { cn } from "@/lib/utils/cn";
-import type { PortalAccount } from "@/lib/services/ckan-portal-api";
-import type { InternalRole } from "@/lib/types/internal";
+import type { InternalOrganization, InternalRole } from "@/lib/types/internal";
+import type { PublicInternalUser } from "@/lib/services/internal-store";
 
 type UserRolesTabsProps = {
-  accounts: PortalAccount[];
+  initialAccounts: PublicInternalUser[];
+  organizations: InternalOrganization[];
+  currentUserId: string;
 };
 
 type PermissionMatrixRow = {
@@ -73,7 +78,7 @@ const permissionGroups: PermissionGroup[] = [
   },
 ];
 
-const rolesList: InternalRole[] = ["sekretariat", "pembina", "walidata", "produsen"];
+const rolesList: InternalRole[] = ["admin", "sekretariat", "pembina", "walidata", "produsen", "viewer"];
 
 function PermissionIcon({ value }: { value: "full" | "view" | "own" | "recommend" | false }) {
   if (value === "full") return <Check className="mx-auto size-4 text-emerald-500" />;
@@ -83,12 +88,28 @@ function PermissionIcon({ value }: { value: "full" | "view" | "own" | "recommend
   return <X className="mx-auto size-3.5 text-gray-300" />;
 }
 
-export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
+export function UserRolesTabs({
+  initialAccounts,
+  organizations,
+  currentUserId,
+}: UserRolesTabsProps) {
+  const router = useRouter();
+  const [accounts, setAccounts] = useState<PublicInternalUser[]>(initialAccounts);
   const [activeTab, setActiveTab] = useState<"users" | "permissions">("users");
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set([0]));
 
+  const [modalState, setModalState] = useState<
+    { open: false } | { open: true; mode: "create" } | { open: true; mode: "edit"; user: PublicInternalUser }
+  >({ open: false });
+
+  const [deleteTarget, setDeleteTarget] = useState<PublicInternalUser | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   const toggleGroup = (index: number) => {
-    setExpandedGroups(prev => {
+    setExpandedGroups((prev) => {
       const next = new Set(prev);
       if (next.has(index)) next.delete(index);
       else next.add(index);
@@ -98,6 +119,43 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
 
   const expandAll = () => setExpandedGroups(new Set(permissionGroups.map((_, i) => i)));
   const collapseAll = () => setExpandedGroups(new Set());
+
+  function handleSaved(savedUser: PublicInternalUser, mode: "create" | "edit") {
+    if (mode === "create") {
+      setAccounts((prev) => [...prev, savedUser]);
+      setSuccessMessage(`Akun @${savedUser.username} berhasil ditambahkan.`);
+    } else {
+      setAccounts((prev) => prev.map((item) => (item.id === savedUser.id ? savedUser : item)));
+      setSuccessMessage(`Akun @${savedUser.username} berhasil diperbarui.`);
+    }
+    setModalState({ open: false });
+    router.refresh();
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch(`/api/internal/users/${encodeURIComponent(deleteTarget.id)}`, {
+        method: "DELETE",
+      });
+      const data = (await response.json()) as { success?: boolean; error?: string };
+      if (!response.ok || !data.success) {
+        throw new Error(data.error ?? "Gagal menghapus akun.");
+      }
+
+      setAccounts((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setSuccessMessage(`Akun @${deleteTarget.username} berhasil dihapus.`);
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Gagal menghapus akun.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   return (
     <div className="grid gap-6">
@@ -109,10 +167,10 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
             "px-5 py-2.5 text-sm font-semibold whitespace-nowrap rounded-lg transition-all",
             activeTab === "users"
               ? "bg-[var(--color-primary)] text-white shadow-sm"
-              : "text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50"
+              : "text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50",
           )}
         >
-          Akun
+          Akun ({accounts.length})
         </button>
         <button
           onClick={() => setActiveTab("permissions")}
@@ -120,7 +178,7 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
             "px-5 py-2.5 text-sm font-semibold whitespace-nowrap rounded-lg transition-all",
             activeTab === "permissions"
               ? "bg-[var(--color-primary)] text-white shadow-sm"
-              : "text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50"
+              : "text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50",
           )}
         >
           Hak Akses
@@ -132,8 +190,16 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
         <Card className="flex flex-col shadow-sm border-[var(--color-border)] overflow-hidden bg-white">
           <UserTable
             accounts={accounts}
+            currentUserId={currentUserId}
+            onEdit={(user) => setModalState({ open: true, mode: "edit", user })}
+            onDelete={(user) => setDeleteTarget(user)}
             actionButton={
-              <Button size="sm" className="gap-1.5 bg-[var(--color-primary)] hover:bg-[#8f1717] text-white">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setModalState({ open: true, mode: "create" })}
+                className="gap-1.5 bg-[var(--color-primary)] hover:bg-[#8f1717] text-white"
+              >
                 <Plus className="size-4" />
                 Tambah Akun
               </Button>
@@ -162,8 +228,8 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
           <div className="flex flex-wrap items-center gap-4 mb-4 text-xs">
             <span className="inline-flex items-center gap-1.5"><Check className="size-3.5 text-emerald-500" /> Diizinkan</span>
             <span className="inline-flex items-center gap-1.5"><X className="size-3.5 text-gray-300" /> Tidak</span>
-            <span className="inline-flex items-center gap-1.5 text-sky-600 font-bold uppercase tracking-wider" style={{ fontSize: '10px' }}>Lihat <span className="text-[var(--color-muted)] font-normal normal-case tracking-normal text-xs">= Lihat saja</span></span>
-            <span className="inline-flex items-center gap-1.5 text-amber-600 font-bold uppercase tracking-wider" style={{ fontSize: '10px' }}>OPD <span className="text-[var(--color-muted)] font-normal normal-case tracking-normal text-xs">= Milik OPD sendiri</span></span>
+            <span className="inline-flex items-center gap-1.5 text-sky-600 font-bold uppercase tracking-wider" style={{ fontSize: "10px" }}>Lihat <span className="text-[var(--color-muted)] font-normal normal-case tracking-normal text-xs">= Lihat saja</span></span>
+            <span className="inline-flex items-center gap-1.5 text-amber-600 font-bold uppercase tracking-wider" style={{ fontSize: "10px" }}>OPD <span className="text-[var(--color-muted)] font-normal normal-case tracking-normal text-xs">= Milik OPD sendiri</span></span>
           </div>
 
           {/* Collapsible Groups */}
@@ -173,7 +239,7 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
                 <tr>
                   <th className="p-3 text-left font-semibold border-b border-[var(--color-border)] min-w-[220px]">Aktivitas</th>
                   {rolesList.map((role) => (
-                    <th key={role} className="p-3 text-center font-semibold border-b border-[var(--color-border)] border-l min-w-[100px]">
+                    <th key={role} className="p-3 text-center font-semibold border-b border-[var(--color-border)] border-l min-w-[90px]">
                       {internalRoleLabels[role]}
                     </th>
                   ))}
@@ -183,20 +249,26 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
                 {permissionGroups.map((group, gi) => {
                   const isExpanded = expandedGroups.has(gi);
                   return (
-                    <tr key={`group-${gi}`} className="contents">
-                      <td
-                        colSpan={5}
-                        className="px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--color-primary)] bg-[var(--color-primary)]/5 border-b border-[var(--color-border)] cursor-pointer hover:bg-[var(--color-primary)]/10 transition-colors select-none"
-                        onClick={() => toggleGroup(gi)}
-                      >
-                        <div className="flex items-center gap-2">
-                          {isExpanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-                          {group.groupLabel}
-                          <span className="text-[10px] font-normal text-[var(--color-muted)] normal-case tracking-normal">
-                            ({group.rows.length} izin)
-                          </span>
-                        </div>
-                      </td>
+                    <Fragment key={`group-${gi}`}>
+                      <tr>
+                        <td
+                          colSpan={rolesList.length + 1}
+                          className="p-0 bg-[var(--color-primary)]/5 border-b border-[var(--color-border)]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleGroup(gi)}
+                            aria-expanded={isExpanded}
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition-colors"
+                          >
+                            {isExpanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+                            <span>{group.groupLabel}</span>
+                            <span className="text-[10px] font-normal text-[var(--color-muted)] normal-case tracking-normal">
+                              ({group.rows.length} izin)
+                            </span>
+                          </button>
+                        </td>
+                      </tr>
                       {isExpanded && group.rows.map((row, ri) => (
                         <tr key={`row-${gi}-${ri}`} className="hover:bg-[var(--color-surface-soft)]/30 border-b border-[var(--color-border)]">
                           <td className="p-3 font-medium text-[var(--color-text)]">{row.label}</td>
@@ -207,7 +279,7 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
                           ))}
                         </tr>
                       ))}
-                    </tr>
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -215,6 +287,77 @@ export function UserRolesTabs({ accounts }: UserRolesTabsProps) {
           </div>
         </Card>
       )}
+
+      {/* Add / Edit Account Modal */}
+      {modalState.open ? (
+        <UserFormModal
+          mode={modalState.mode}
+          initialUser={modalState.mode === "edit" ? modalState.user : null}
+          organizations={organizations}
+          isSelf={modalState.mode === "edit" && modalState.user.id === currentUserId}
+          onClose={() => setModalState({ open: false })}
+          onSaved={handleSaved}
+        />
+      ) : null}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isDeleting) {
+              setDeleteTarget(null);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !isDeleting) {
+              setDeleteTarget(null);
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-user-modal-title"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[var(--color-border)] space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="rounded-full bg-red-50 p-2 text-red-600 shrink-0">
+                <AlertTriangle className="size-5" />
+              </div>
+              <div>
+                <h3 id="delete-user-modal-title" className="text-base font-bold text-[var(--color-text)]">Hapus Akun?</h3>
+                <p className="mt-1 text-sm text-[var(--color-muted)]">
+                  Anda yakin ingin menghapus akun{" "}
+                  <span className="font-semibold text-[var(--color-text)]">@{deleteTarget.username}</span>{" "}
+                  ({deleteTarget.name})? Tindakan ini tidak dapat dibatalkan.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+                disabled={isDeleting}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {isDeleting ? "Menghapus..." : "Ya, Hapus Akun"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ToastNotification message={successMessage} type="success" onClose={() => setSuccessMessage(null)} />
+      <ToastNotification message={errorMessage} type="error" onClose={() => setErrorMessage(null)} />
     </div>
   );
 }

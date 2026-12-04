@@ -51,19 +51,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const localSession = await authenticateInternalUser(username, password);
     let ckanSession = null;
     let ckanUnavailable = false;
 
-    try {
-      ckanSession = await login(username, password);
-    } catch (error) {
-      ckanUnavailable = true;
-      const reason = error instanceof Error ? error.message : "Unknown CKAN auth error.";
-      console.warn(`[auth] CKAN login unavailable, fallback to local store. reason=${reason}`);
+    if (!localSession) {
+      try {
+        ckanSession = await login(username, password);
+      } catch (error) {
+        ckanUnavailable = true;
+        const reason = error instanceof Error ? error.message : "Unknown CKAN auth error.";
+        console.warn(`[auth] CKAN login unavailable. reason=${reason}`);
+      }
     }
 
-    const localSession = await authenticateInternalUser(username, password);
-    const session = ckanSession ?? localSession;
+    const session = localSession ?? ckanSession;
 
     if (!session) {
       loginFailureLimiter.check(rateLimitKey);
@@ -85,6 +87,7 @@ export async function POST(request: Request) {
       result: {
         role: session.role,
         name: session.name,
+        mustChangePassword: Boolean(session.mustChangePassword),
       },
     });
 

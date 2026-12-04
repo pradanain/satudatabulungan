@@ -30,11 +30,11 @@ export function InternalPageHeader({
             </h1>
             {badges ? <div className="flex flex-wrap gap-2">{badges}</div> : null}
           </div>
-          <p className="mb-0 mt-1.5 text-sm text-[var(--color-muted)] truncate sm:whitespace-normal">
+          <p className="mb-0 mt-1.5 text-sm text-[var(--color-muted)] leading-relaxed">
             {description}
           </p>
         </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2 lg:justify-end">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap shrink-0 items-center gap-2 lg:justify-end">{actions}</div> : null}
       </div>
     </Card>
   );

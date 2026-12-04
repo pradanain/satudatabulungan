@@ -121,11 +121,11 @@ export function InternalNotificationPopover({ session }: InternalNotificationPop
           variant="ghost"
           size="icon"
           className="text-[var(--color-muted)] hover:text-[var(--color-text)] relative transition-all duration-200"
-          aria-label="Notifikasi"
+          aria-label={unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : "Notifikasi"}
         >
           <Bell className="size-5" />
           {unreadCount > 0 && (
-            <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white animate-pulse">
+            <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white animate-pulse motion-reduce:animate-none">
               {unreadCount}
             </span>
           )}
@@ -134,7 +134,7 @@ export function InternalNotificationPopover({ session }: InternalNotificationPop
 
       <DropdownMenuContent
         align="end"
-        className="w-[380px] p-0 shadow-xl border border-[var(--color-border)] bg-white rounded-2xl overflow-hidden z-50 animate-in fade-in-50 slide-in-from-top-3 duration-200"
+        className="w-[380px] max-w-[calc(100vw-2rem)] p-0 shadow-xl border border-[var(--color-border)] bg-white rounded-2xl overflow-hidden z-50 animate-in fade-in-50 slide-in-from-top-3 duration-200"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3.5 bg-gray-50/50">

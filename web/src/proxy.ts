@@ -53,6 +53,31 @@ export async function proxy(request: NextRequest) {
     return redirectToLogin(request);
   }
 
+  if (session.mustChangePassword) {
+    const allowedWhileForceChange =
+      pathname === "/internal/profile" ||
+      pathname === "/api/internal/profile/password" ||
+      pathname === "/api/internal/auth/logout";
+
+    if (!allowedWhileForceChange) {
+      if (isInternalApi) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Anda wajib mengganti password default terlebih dahulu.",
+            errorCode: "PASSWORD_CHANGE_REQUIRED",
+          },
+          { status: 403 },
+        );
+      }
+
+      const url = request.nextUrl.clone();
+      url.pathname = "/internal/profile";
+      url.search = "?forcePasswordChange=1";
+      return NextResponse.redirect(url);
+    }
+  }
+
   if (navKey && !canAccessNav(session.role, navKey)) {
     if (isInternalApi) {
       return buildApiAuthError(403);

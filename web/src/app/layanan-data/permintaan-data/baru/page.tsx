@@ -44,11 +44,11 @@ export default function NewDataRequestPage() {
 
         <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
           {/* Main Form Area */}
-          <main>
+          <div>
             <Card className="border-(--color-border) bg-white p-6 shadow-sm sm:p-10 rounded-[32px]">
               <DataRequestForm />
             </Card>
-          </main>
+          </div>
 
           {/* Side Help / Info */}
           <aside className="space-y-6">

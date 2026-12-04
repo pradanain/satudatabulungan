@@ -215,7 +215,7 @@ export default async function ApiPage() {
                     <SearchCode className="size-4" />
                   </div>
                 </summary>
-                <div className="p-4 border-t border-(--color-border) bg-[#0a132b] rounded-b-xl overflow-hidden">
+                <div className="p-4 border-t border-(--color-border) bg-[#0a132b] rounded-b-xl overflow-x-auto">
                   <pre className="text-xs text-emerald-400 font-mono leading-relaxed">
                     <code>{mockJsonResponse}</code>
                   </pre>
@@ -249,14 +249,14 @@ export default async function ApiPage() {
               <h4 className="text-[10px] font-bold uppercase tracking-widest text-(--color-muted) ml-2">Direct API URLs</h4>
               <Card className="bg-[#0a132b] border-none p-5 space-y-4 shadow-xl">
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold text-white/30 uppercase tracking-widest">Package Search</span>
-                  <code className="block break-all text-[11px] text-blue-400 font-mono bg-white/5 p-3 rounded-lg border border-white/5">
+                  <span className="text-[10px] font-bold text-white/75 uppercase tracking-widest">Package Search</span>
+                  <code className="block break-all text-[11px] text-blue-300 font-mono bg-white/5 p-3 rounded-lg border border-white/10">
                     {packageSearchUrl}
                   </code>
                 </div>
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold text-white/30 uppercase tracking-widest">Package Show</span>
-                  <code className="block break-all text-[11px] text-emerald-400 font-mono bg-white/5 p-3 rounded-lg border border-white/5">
+                  <span className="text-[10px] font-bold text-white/75 uppercase tracking-widest">Package Show</span>
+                  <code className="block break-all text-[11px] text-emerald-300 font-mono bg-white/5 p-3 rounded-lg border border-white/10">
                     {packageShowUrl}
                   </code>
                 </div>
@@ -280,6 +280,7 @@ export default async function ApiPage() {
                       key={ref.href} 
                       href={ref.href} 
                       target="_blank" 
+                      rel="noopener noreferrer"
                       className="flex items-center justify-between p-4 rounded-2xl bg-white border border-(--color-border) hover:border-(--color-accent-gold) transition-colors group"
                     >
                       <span className="font-bold text-(--color-text)">{ref.label}</span>
@@ -294,7 +295,7 @@ export default async function ApiPage() {
                   <div className="size-12 rounded-2xl bg-(--color-text) flex items-center justify-center text-white">
                     <ServerCog className="size-6" />
                   </div>
-                  <h3 className="text-xl font-bold text-(--color-text)">Data Request</h3>
+                  <h3 className="text-xl font-bold text-(--color-text)">Permintaan Data</h3>
                 </div>
                 <p className="text-(--color-muted) mb-8 leading-relaxed text-sm">
                   Data yang Anda cari belum tersedia di API publik? Silakan kirimkan permintaan data resmi melalui layanan pengajuan kami.

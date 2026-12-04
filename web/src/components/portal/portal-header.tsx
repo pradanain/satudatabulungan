@@ -55,16 +55,17 @@ const menuItems: readonly MenuItem[] = [
       { label: "Petunjuk Teknis", href: "/publikasi-petunjuk-teknis" },
     ],
   },
-  {
-    key: "layanan-data",
-    label: "Layanan Data",
-    href: "/layanan-data",
-    children: [
-      { label: "Permintaan Data", href: "/layanan-data/permintaan-data" },
-      { label: "API", href: "/api" },
-      { label: "FAQ", href: "/layanan-data/faq" },
-    ],
-  },
+  // Disembunyikan sementara hingga fitur Permintaan Data & API matang
+  // {
+  //   key: "layanan-data",
+  //   label: "Layanan Data",
+  //   href: "/layanan-data",
+  //   children: [
+  //     { label: "Permintaan Data", href: "/layanan-data/permintaan-data" },
+  //     { label: "API", href: "/api" },
+  //     { label: "FAQ", href: "/layanan-data/faq" },
+  //   ],
+  // },
   {
     key: "tentang",
     label: "Tentang",
@@ -114,7 +115,7 @@ export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
   };
 
   return (
-    <header ref={headerRef} className="fixed top-0 left-0 z-[9999] w-full bg-(--color-bg)">
+    <header ref={headerRef} className="sticky top-0 left-0 z-40 w-full bg-(--color-bg)">
       <div className="portal-shell-bleed overflow-visible border border-t-0 border-(--color-border) bg-white">
         <div className="flex flex-wrap items-center gap-2 sm:gap-4 px-4 py-3 sm:px-8 sm:py-4 lg:px-10 lg:py-5">
           <div className="order-1 flex items-center gap-2">
@@ -244,7 +245,14 @@ export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
 
               if (!item.children) {
                 return (
-                  <Link key={item.label} href={item.href} prefetch onClick={closeDesktopDropdown} className={baseClass}>
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    prefetch
+                    onClick={closeDesktopDropdown}
+                    aria-current={activeMenu === item.key ? "page" : undefined}
+                    className={baseClass}
+                  >
                     {item.label}
                   </Link>
                 );
@@ -256,25 +264,53 @@ export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
                   className="relative shrink-0"
                   onMouseEnter={() => setOpenDesktopDropdownKey(item.key)}
                   onMouseLeave={() => setOpenDesktopDropdownKey(null)}
+                  onFocus={() => setOpenDesktopDropdownKey(item.key)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setOpenDesktopDropdownKey(null);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setOpenDesktopDropdownKey(null);
+                    }
+                  }}
                 >
-                  <Link
-                    href={item.href}
-                    prefetch
-                    onClick={closeDesktopDropdown}
-                    className={cn(baseClass, "inline-flex items-center gap-1.5")}
-                    aria-label={`Buka halaman ${item.label}`}
-                  >
-                    <span>{item.label}</span>
-                    <ChevronDown
-                      className={cn(
-                        "size-3.5 transition-transform duration-200",
-                        openDesktopDropdownKey === item.key && "rotate-180",
-                      )}
-                    />
-                  </Link>
+                  <div className="inline-flex items-center">
+                    <Link
+                      href={item.href}
+                      prefetch
+                      onClick={closeDesktopDropdown}
+                      aria-current={activeMenu === item.key ? "page" : undefined}
+                      className={cn(baseClass, "inline-flex items-center gap-1 pr-1.5")}
+                      aria-label={`Buka halaman ${item.label}`}
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenDesktopDropdownKey((current) => (current === item.key ? null : item.key))
+                      }
+                      aria-label={`Buka submenu ${item.label}`}
+                      aria-haspopup="menu"
+                      aria-expanded={openDesktopDropdownKey === item.key}
+                      aria-controls={`desktop-submenu-${item.key}`}
+                      className="inline-flex size-7 items-center justify-center rounded-md text-(--color-muted) transition-colors hover:bg-(--color-surface-soft) hover:text-(--color-primary)"
+                    >
+                      <ChevronDown
+                        className={cn(
+                          "size-3.5 transition-transform duration-200",
+                          openDesktopDropdownKey === item.key && "rotate-180",
+                        )}
+                      />
+                    </button>
+                  </div>
 
                   <div
                     id={`desktop-submenu-${item.key}`}
+                    role="menu"
+                    aria-label={`Submenu ${item.label}`}
                     className={cn(
                       "absolute left-0 top-full z-20 pt-2 transition-all duration-200",
                       openDesktopDropdownKey === item.key
@@ -288,6 +324,7 @@ export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
                           key={`${item.key}-${child.label}`}
                           href={child.href}
                           prefetch
+                          role="menuitem"
                           onClick={closeDesktopDropdown}
                           className="block rounded-lg px-3 py-2.5 text-[15px] lg:text-base font-semibold text-(--color-muted) transition-colors hover:bg-(--color-surface-soft) hover:text-(--color-primary)"
                         >

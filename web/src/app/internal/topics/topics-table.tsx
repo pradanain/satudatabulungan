@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,9 +77,22 @@ export function TopicsTable({ topics, organizations, actionButton }: TopicsTable
       header: "Aksi",
       sortable: false,
       className: "text-right",
-      render: () => (
-        <Button variant="ghost" size="icon" className="h-8 w-8 text-[var(--color-muted)] hover:text-[var(--color-primary)]" title="Lihat Detail">
-          <Eye className="size-4" />
+      render: (topic) => (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-[var(--color-muted)] hover:text-[var(--color-primary)]"
+        >
+          <Link
+            href={`/dataset?topic=${encodeURIComponent(topic.name)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Lihat dataset topik ${topic.name}`}
+          >
+            <Eye className="size-4" />
+            <span className="sr-only">Lihat dataset topik {topic.name}</span>
+          </Link>
         </Button>
       ),
     },

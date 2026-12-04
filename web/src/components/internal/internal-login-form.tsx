@@ -34,6 +34,11 @@ export function InternalLoginForm() {
       const data = (await response.json()) as {
         success?: boolean;
         error?: string;
+        result?: {
+          role?: string;
+          name?: string;
+          mustChangePassword?: boolean;
+        };
       };
 
       if (!response.ok || !data.success) {
@@ -41,7 +46,11 @@ export function InternalLoginForm() {
         return;
       }
 
-      router.push("/internal/dashboard");
+      if (data.result?.mustChangePassword) {
+        router.push("/internal/profile?forcePasswordChange=1");
+      } else {
+        router.push("/internal/dashboard");
+      }
       router.refresh();
     } catch {
       setErrorMessage("Layanan login tidak dapat dihubungi.");
@@ -106,20 +115,40 @@ export function InternalLoginForm() {
       </div>
 
       {/* Right Panel: Form */}
-      <div className="flex flex-col justify-center p-8 sm:p-12 lg:p-16">
-        <div className="mb-10">
-          <h2 className="text-3xl font-bold tracking-tight text-[var(--color-text)]">Dashboard Portal</h2>
-          <p className="mt-2 text-base text-[var(--color-muted)]">
+      <div className="flex flex-col justify-center p-6 sm:p-12 lg:p-16">
+        {/* Mobile Branding Header */}
+        <div className="mb-6 flex items-center gap-3 rounded-2xl bg-[radial-gradient(circle_at_top,#142752_0%,#0a132b_100%)] p-4 text-white md:hidden">
+          <Image
+            src="/assets/brand/logos/lambang-bulungan.png"
+            alt="Logo Bulungan"
+            width={44}
+            height={44}
+            className="h-11 w-auto shrink-0"
+          />
+          <div className="min-w-0">
+            <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-accent-gold)]">
+              Pemerintah Kabupaten Bulungan
+            </p>
+            <p className="m-0 font-[family-name:var(--font-heading)] text-base font-bold leading-tight text-white">
+              Portal Satu Data Internal
+            </p>
+          </div>
+        </div>
+
+        <div className="mb-8 sm:mb-10">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-text)]">Dashboard Portal</h2>
+          <p className="mt-2 text-sm sm:text-base text-[var(--color-muted)]">
             Silakan masukkan email atau username dan password Anda.
           </p>
         </div>
 
         <form className="grid gap-5" onSubmit={handleLogin}>
           <div className="grid gap-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+            <label htmlFor="internal-login-username" className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
               Email atau Username
             </label>
             <Input
+              id="internal-login-username"
               className="h-11 border-[var(--color-border)] bg-white px-4 focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:border-[var(--color-primary)]"
               value={form.username}
               onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))}
@@ -130,11 +159,12 @@ export function InternalLoginForm() {
           </div>
 
           <div className="grid gap-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+            <label htmlFor="internal-login-password" className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
               Password
             </label>
             <div className="relative">
               <Input
+                id="internal-login-password"
                 type={showPassword ? "text" : "password"}
                 className="h-11 border-[var(--color-border)] bg-white px-4 pr-10 focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] focus-visible:border-[var(--color-primary)]"
                 value={form.password}
@@ -155,21 +185,15 @@ export function InternalLoginForm() {
           </div>
 
           {errorMessage ? (
-            <div className="flex items-center gap-2 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-600 border border-red-100">
+            <div role="alert" className="flex items-center gap-2 rounded-lg bg-red-50 p-3 text-xs font-semibold text-red-600 border border-red-100">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
               {errorMessage}
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between text-xs">
-            <label className="flex items-center gap-2 cursor-pointer text-[var(--color-muted)]">
-              <input type="checkbox" className="accent-[var(--color-primary)] rounded" />
-              Ingat saya
-            </label>
-            <a href="#" className="font-semibold text-[var(--color-primary)] hover:underline">
-              Bantuan akses?
-            </a>
-          </div>
+          <p className="m-0 text-xs leading-relaxed text-[var(--color-muted)]">
+            Lupa password atau membutuhkan akses akun? Hubungi Walidata / Diskominfo Kabupaten Bulungan.
+          </p>
 
           <Button
             type="submit"

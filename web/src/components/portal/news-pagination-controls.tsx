@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils/cn";
 import { buildPublicationQuery, type PublicationSort } from "@/lib/utils/query";
 
 interface NewsPaginationControlsProps {
@@ -51,25 +50,32 @@ export function NewsPaginationControls({
   return (
     <nav className="mt-7 border-t border-[var(--color-border)] pt-5" aria-label={ariaLabel}>
       <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#f8fbff] p-3 sm:p-4">
-        <Button
-          asChild
-          variant="secondary"
-          size="icon"
-          className={cn("rounded-full", currentPage === 1 && "pointer-events-none opacity-45")}
-        >
-          <Link
-            href={`${basePath}${buildPublicationQuery({ q: query, sort, page: prevPage })}`}
-            aria-disabled={currentPage === 1}
+        {currentPage === 1 ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled
             aria-label="Halaman sebelumnya"
+            className="rounded-full opacity-45"
           >
             <ChevronLeft className="size-5" />
-          </Link>
-        </Button>
+          </Button>
+        ) : (
+          <Button asChild variant="secondary" size="icon" className="rounded-full">
+            <Link
+              href={`${basePath}${buildPublicationQuery({ q: query, sort, page: prevPage })}`}
+              aria-label="Halaman sebelumnya"
+            >
+              <ChevronLeft className="size-5" />
+            </Link>
+          </Button>
+        )}
 
         <div className="flex items-center gap-2">
           {pages.map((page, index) =>
             page === "..." ? (
-              <span key={`dots-${index}`} className="px-1 text-sm font-medium text-[var(--color-muted)]">
+              <span key={`dots-${index}`} className="px-1 text-sm font-medium text-[var(--color-muted)]" aria-hidden="true">
                 ...
               </span>
             ) : (
@@ -80,26 +86,38 @@ export function NewsPaginationControls({
                 size="sm"
                 className="min-w-10 rounded-full px-3"
               >
-                <Link href={`${basePath}${buildPublicationQuery({ q: query, sort, page })}`}>{page}</Link>
+                <Link
+                  href={`${basePath}${buildPublicationQuery({ q: query, sort, page })}`}
+                  aria-current={page === currentPage ? "page" : undefined}
+                >
+                  {page}
+                </Link>
               </Button>
             ),
           )}
         </div>
 
-        <Button
-          asChild
-          variant="secondary"
-          size="icon"
-          className={cn("rounded-full", currentPage === totalPages && "pointer-events-none opacity-45")}
-        >
-          <Link
-            href={`${basePath}${buildPublicationQuery({ q: query, sort, page: nextPage })}`}
-            aria-disabled={currentPage === totalPages}
+        {currentPage === totalPages ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled
             aria-label="Halaman berikutnya"
+            className="rounded-full opacity-45"
           >
             <ChevronRight className="size-5" />
-          </Link>
-        </Button>
+          </Button>
+        ) : (
+          <Button asChild variant="secondary" size="icon" className="rounded-full">
+            <Link
+              href={`${basePath}${buildPublicationQuery({ q: query, sort, page: nextPage })}`}
+              aria-label="Halaman berikutnya"
+            >
+              <ChevronRight className="size-5" />
+            </Link>
+          </Button>
+        )}
       </div>
     </nav>
   );

@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { DatasetFilters } from "@/lib/types/dataset";
 import { buildDatasetQuery } from "@/lib/utils/query";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils/cn";
 
 interface PaginationControlsProps {
   totalItems: number;
@@ -58,23 +57,27 @@ export function PaginationControls({
       aria-label="Navigasi halaman dataset"
     >
       <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#f8fbff] p-3 sm:p-4">
-        <Button
-          asChild
-          variant="secondary"
-          size="icon"
-          className={cn(
-            "rounded-full",
-            currentPage === 1 && "pointer-events-none opacity-45",
-          )}
-        >
-          <Link
-            href={`/dataset${buildDatasetQuery({ ...baseFilters, page: prevPage, pageSize })}`}
-            aria-disabled={currentPage === 1}
+        {currentPage === 1 ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled
             aria-label="Halaman sebelumnya"
+            className="rounded-full opacity-45"
           >
             <ChevronLeft className="size-5" />
-          </Link>
-        </Button>
+          </Button>
+        ) : (
+          <Button asChild variant="secondary" size="icon" className="rounded-full">
+            <Link
+              href={`/dataset${buildDatasetQuery({ ...baseFilters, page: prevPage, pageSize })}`}
+              aria-label="Halaman sebelumnya"
+            >
+              <ChevronLeft className="size-5" />
+            </Link>
+          </Button>
+        )}
 
         <div className="flex items-center gap-2">
           {pages.map((page, index) =>
@@ -82,6 +85,7 @@ export function PaginationControls({
               <span
                 key={`dots-${index}`}
                 className="px-1 text-sm font-medium text-[var(--color-muted)]"
+                aria-hidden="true"
               >
                 ...
               </span>
@@ -93,7 +97,10 @@ export function PaginationControls({
                 size="sm"
                 className="min-w-10 rounded-full px-3"
               >
-                <Link href={`/dataset${buildDatasetQuery({ ...baseFilters, page, pageSize })}`}>
+                <Link
+                  href={`/dataset${buildDatasetQuery({ ...baseFilters, page, pageSize })}`}
+                  aria-current={page === currentPage ? "page" : undefined}
+                >
                   {page}
                 </Link>
               </Button>
@@ -101,23 +108,27 @@ export function PaginationControls({
           )}
         </div>
 
-        <Button
-          asChild
-          variant="secondary"
-          size="icon"
-          className={cn(
-            "rounded-full",
-            currentPage === totalPages && "pointer-events-none opacity-45",
-          )}
-        >
-          <Link
-            href={`/dataset${buildDatasetQuery({ ...baseFilters, page: nextPage, pageSize })}`}
-            aria-disabled={currentPage === totalPages}
+        {currentPage === totalPages ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled
             aria-label="Halaman berikutnya"
+            className="rounded-full opacity-45"
           >
             <ChevronRight className="size-5" />
-          </Link>
-        </Button>
+          </Button>
+        ) : (
+          <Button asChild variant="secondary" size="icon" className="rounded-full">
+            <Link
+              href={`/dataset${buildDatasetQuery({ ...baseFilters, page: nextPage, pageSize })}`}
+              aria-label="Halaman berikutnya"
+            >
+              <ChevronRight className="size-5" />
+            </Link>
+          </Button>
+        )}
       </div>
     </nav>
   );

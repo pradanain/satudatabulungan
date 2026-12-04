@@ -46,21 +46,22 @@ export function InternalTablePagination({
 
   return (
     <nav className="flex flex-wrap items-center justify-center gap-2" aria-label="Navigasi halaman">
-      <Button
-        asChild
-        variant="secondary"
-        size="icon"
-        className={cn("rounded-full", currentPage === 1 && "pointer-events-none opacity-45")}
-      >
-        <Link href={createPageUrl(prevPage)} aria-disabled={currentPage === 1} aria-label="Sebelumnya">
+      {currentPage === 1 ? (
+        <Button type="button" variant="secondary" size="icon" disabled aria-label="Sebelumnya" className="rounded-full opacity-45">
           <ChevronLeft className="size-5" />
-        </Link>
-      </Button>
+        </Button>
+      ) : (
+        <Button asChild variant="secondary" size="icon" className="rounded-full">
+          <Link href={createPageUrl(prevPage)} aria-label="Sebelumnya">
+            <ChevronLeft className="size-5" />
+          </Link>
+        </Button>
+      )}
 
       <div className="flex items-center gap-1.5">
         {pages.map((page, index) =>
           page === "..." ? (
-            <span key={`dots-${index}`} className="px-1 text-sm font-medium text-[var(--color-muted)]">...</span>
+            <span key={`dots-${index}`} className="px-1 text-sm font-medium text-[var(--color-muted)]" aria-hidden="true">...</span>
           ) : (
             <Button
               key={page}
@@ -69,22 +70,28 @@ export function InternalTablePagination({
               size="sm"
               className={cn("min-w-9 rounded-full", page === currentPage && "pointer-events-none")}
             >
-              <Link href={createPageUrl(page)}>{page}</Link>
+              <Link
+                href={createPageUrl(page)}
+                aria-current={page === currentPage ? "page" : undefined}
+              >
+                {page}
+              </Link>
             </Button>
           )
         )}
       </div>
 
-      <Button
-        asChild
-        variant="secondary"
-        size="icon"
-        className={cn("rounded-full", currentPage === totalPages && "pointer-events-none opacity-45")}
-      >
-        <Link href={createPageUrl(nextPage)} aria-disabled={currentPage === totalPages} aria-label="Berikutnya">
+      {currentPage === totalPages ? (
+        <Button type="button" variant="secondary" size="icon" disabled aria-label="Berikutnya" className="rounded-full opacity-45">
           <ChevronRight className="size-5" />
-        </Link>
-      </Button>
+        </Button>
+      ) : (
+        <Button asChild variant="secondary" size="icon" className="rounded-full">
+          <Link href={createPageUrl(nextPage)} aria-label="Berikutnya">
+            <ChevronRight className="size-5" />
+          </Link>
+        </Button>
+      )}
     </nav>
   );
 }

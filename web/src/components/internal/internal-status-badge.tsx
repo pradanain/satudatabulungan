@@ -19,10 +19,10 @@ const toneByStatus: Record<string, string> = {
 
 const statusLabelMap: Record<string, string> = {
   Draft: "Draft",
-  Submitted: "Submitted",
-  "Under Review": "Submitted",
+  Submitted: "Diajukan",
+  "Under Review": "Sedang Diperiksa",
   "Need Revision": "Perlu Revisi",
-  Approved: "Submitted",
+  Approved: "Disetujui",
   Published: "Dipublikasikan",
   Archived: "Diarsipkan",
 };

@@ -6,7 +6,7 @@ export default async function InternalLandingPage() {
   const session = await getOptionalInternalSession();
 
   if (session) {
-    redirect("/internal/dashboard");
+    redirect(session.mustChangePassword ? "/internal/profile?forcePasswordChange=1" : "/internal/dashboard");
   }
 
   return (

@@ -7,7 +7,7 @@ import type {
   DatasetResource,
 } from "@/lib/types/dataset";
 
-export type InternalRole = "sekretariat" | "pembina" | "walidata" | "produsen";
+export type InternalRole = "admin" | "sekretariat" | "pembina" | "walidata" | "produsen" | "viewer";
 
 export type InternalPermission =
   // Dataset
@@ -231,6 +231,7 @@ export interface InternalUser {
   avatar: "male" | "female";
   permissions: InternalPermission[];
   status: InternalUserStatus;
+  mustChangePassword?: boolean;
   lastLoginAt?: string;
 }
 
@@ -322,6 +323,7 @@ export interface InternalSession {
   role: InternalRole;
   organizationId: string;
   organizationName: string;
+  mustChangePassword?: boolean;
 }
 
 export interface DatasetDraftInput {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { ActiveFilterState } from "@/components/portal/active-filter-state";
 import { DatasetCard } from "@/components/portal/dataset-card";
 import { DatasetDisplayControls } from "@/components/portal/dataset-display-controls";
 import { FilterPanel, MobileFilterDrawer } from "@/components/portal/filter-panel";
@@ -155,6 +156,12 @@ export default async function DatasetPage({ searchParams }: DatasetPageProps) {
             <DatasetDisplayControls filters={filters} pageSize={pageSize} />
           </div>
 
+          {(filters.q || filters.topic || filters.organization || filters.year) ? (
+            <div className="mt-4">
+              <ActiveFilterState filters={filters} pageSize={pageSize} totalResults={totalItems} />
+            </div>
+          ) : null}
+
           {pageDatasets.length > 0 ? (
             <>
               <div className="mt-4 grid gap-3">
@@ -193,7 +200,7 @@ export default async function DatasetPage({ searchParams }: DatasetPageProps) {
                   <Link href="/dataset">Reset Semua Filter</Link>
                 </Button>
                 <Button asChild variant="ghost" className="h-12 rounded-2xl px-6 font-bold text-[#5f5957] hover:bg-slate-100/50">
-                  <Link href="/layanan/permintaan-data" className="flex items-center gap-2">
+                  <Link href="/layanan-data/permintaan-data" className="flex items-center gap-2">
                     Belum menemukan data? Ajukan Permintaan
                     <ArrowRight className="size-4" />
                   </Link>

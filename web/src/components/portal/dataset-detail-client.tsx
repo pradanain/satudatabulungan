@@ -17,7 +17,8 @@ import dynamic from "next/dynamic";
 import { Filter, ChevronDown, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { DatasetExploration } from "@/components/portal/dataset-exploration";
-import type { DatasetPreview } from "@/lib/types/dataset";
+import type { DatasetPreview, DatasetPreviewColumn } from "@/lib/types/dataset";
+import { buildGroupedHeaderLayout } from "@/lib/utils/table-header-groups";
 import {
   detectDatasetSchema,
   extractAvailableMetrics,
@@ -136,9 +137,9 @@ function DynamicTable({
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const PAGE_SIZE = 15;
 
   // Semua kolom sesuai urutan kolom dari spreadsheet (metadata preview.columns) dengan fallback pengurutan cerdas
   const allColumns = useMemo(() => {
@@ -233,6 +234,29 @@ function DynamicTable({
     return map;
   }, [columns, data]);
 
+  // Bangun layout header bertingkat (jika kolom memiliki atribut group)
+  const headerLayout = useMemo(() => {
+    const groupByKey = new Map<string, string>();
+    if (columns) {
+      columns.forEach((col) => {
+        if (!col.group) return;
+        let key = col.key;
+        if (key === "area") key = "wilayah";
+        else if (key === "male") key = "laki_laki";
+        else if (key === "female") key = "perempuan";
+        groupByKey.set(key, col.group);
+      });
+    }
+
+    const mappedColumns: DatasetPreviewColumn[] = allColumns.map((key) => ({
+      key,
+      label: columnLabels.get(key) || formatMetricLabel(key),
+      group: groupByKey.get(key),
+    }));
+
+    return buildGroupedHeaderLayout(mappedColumns);
+  }, [allColumns, columns, columnLabels]);
+
   // Tentukan apakah kolom numerik
   const isNumericCol = useCallback((key: string) => {
     const sample = data.slice(0, 5);
@@ -286,8 +310,8 @@ function DynamicTable({
     });
   }, [filtered, sortColumn, sortDirection, isNumericCol]);
 
-  const totalPages = Math.ceil(sortedAndFiltered.length / PAGE_SIZE);
-  const pageRows = sortedAndFiltered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.ceil(sortedAndFiltered.length / pageSize);
+  const pageRows = sortedAndFiltered.slice((page - 1) * pageSize, page * pageSize);
 
   const handleSort = (column: string) => {
     if (sortColumn === column) {
@@ -344,43 +368,169 @@ function DynamicTable({
             <input
               id="dataset-table-search"
               type="text"
+              aria-label="Cari data dalam tabel"
               placeholder="Cari data…"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="h-8 w-full rounded-lg border border-[#d6ddeb] bg-white pl-8 pr-3 text-sm text-[#2f2a28] placeholder:text-[#b0b7c3] focus:border-[#4b7fe0] focus:outline-none focus:ring-2 focus:ring-[#4b7fe0]/15"
+              className="h-8 w-full rounded-lg border border-[#d6ddeb] bg-white pl-8 pr-3 text-sm text-[#2f2a28] placeholder:text-[#6b7280] focus:border-[#4b7fe0] focus:outline-none focus:ring-2 focus:ring-[#4b7fe0]/15"
             />
           </div>
-          <span className="ml-auto text-xs text-[#94a3b8]">
-            {filtered.length} baris
-          </span>
+          <div className="ml-auto flex items-center gap-3">
+            <label className="flex items-center gap-1.5 text-xs text-[#6b7280]">
+              <span>Tampilkan</span>
+              <select
+                aria-label="Jumlah baris per halaman"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="h-7 rounded-md border border-[#d6ddeb] bg-white px-2 text-xs font-medium text-[#2f2a28] focus:border-[#4b7fe0] focus:outline-none"
+              >
+                {[15, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="text-xs text-[#94a3b8]">
+              {filtered.length.toLocaleString("id-ID")} baris
+            </span>
+          </div>
         </div>
 
         {/* Tabel */}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm" style={{ minWidth: `${Math.max(420, allColumns.length * 120)}px` }}>
             <thead>
-              <tr>
-                {allColumns.map((col) => (
-                  <th
-                    key={col}
-                    onClick={() => handleSort(col)}
-                    className={`group cursor-pointer select-none border-b border-[#e2e8f3] bg-[#f5f8ff] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#5f7398] transition hover:bg-[#e6eeff] ${isNumericCol(col) ? "text-right" : "text-left"}`}
-                  >
-                    <div className={`flex items-center gap-1.5 ${isNumericCol(col) ? "justify-end" : "justify-start"}`}>
-                      <span>{columnLabels.get(col) || formatMetricLabel(col)}</span>
-                      {sortColumn === col ? (
-                        sortDirection === "asc" ? (
-                          <ArrowUp className="size-3.5 text-[#1f5fcb] shrink-0" />
+              {headerLayout.hasGroups ? (
+                <>
+                  <tr>
+                    {headerLayout.topRow.map((cell, idx) => {
+                      const isStickyFirst = idx === 0;
+                      if (cell.type === "group") {
+                        return (
+                          <th
+                            key={cell.key}
+                            colSpan={cell.colSpan}
+                            rowSpan={cell.rowSpan}
+                            className="border-b border-r border-[#dce4f2] last:border-r-0 bg-[#eaf1ff] px-4 py-2 text-center text-[11px] font-bold uppercase tracking-wider text-[#1e2f52]"
+                          >
+                            {cell.label}
+                          </th>
+                        );
+                      }
+                      const colKey = cell.column!.key;
+                      const isNum = isNumericCol(colKey);
+                      return (
+                        <th
+                          key={cell.key}
+                          scope="col"
+                          colSpan={cell.colSpan}
+                          rowSpan={cell.rowSpan}
+                          aria-sort={
+                            sortColumn === colKey
+                              ? sortDirection === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className={`group select-none border-b border-r border-[#dce4f2] last:border-r-0 bg-[#f5f8ff] p-0 text-xs font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${isNum ? "text-right" : "text-left"} ${isStickyFirst ? "sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSort(colKey)}
+                            className={`flex w-full items-center gap-1.5 px-4 py-2.5 uppercase tracking-wider ${isNum ? "justify-end" : "justify-start"}`}
+                          >
+                            <span>{cell.label}</span>
+                            {sortColumn === colKey ? (
+                              sortDirection === "asc" ? (
+                                <ArrowUp className="size-3.5 text-[#1f5fcb] shrink-0" />
+                              ) : (
+                                <ArrowDown className="size-3.5 text-[#1f5fcb] shrink-0" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="size-3.5 text-[#64748b] opacity-40 group-hover:opacity-100 transition-opacity shrink-0" />
+                            )}
+                          </button>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    {headerLayout.bottomRow.map((subCol) => {
+                      const colKey = subCol.key;
+                      const isNum = isNumericCol(colKey);
+                      return (
+                        <th
+                          key={`sub-${colKey}`}
+                          scope="col"
+                          aria-sort={
+                            sortColumn === colKey
+                              ? sortDirection === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className={`group select-none border-b border-r border-[#dce4f2] last:border-r-0 bg-[#f8faff] p-0 text-[11px] font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${isNum ? "text-right" : "text-left"}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSort(colKey)}
+                            className={`flex w-full items-center gap-1.5 px-4 py-2 uppercase tracking-wider ${isNum ? "justify-end" : "justify-start"}`}
+                          >
+                            <span>{subCol.label}</span>
+                            {sortColumn === colKey ? (
+                              sortDirection === "asc" ? (
+                                <ArrowUp className="size-3.5 text-[#1f5fcb] shrink-0" />
+                              ) : (
+                                <ArrowDown className="size-3.5 text-[#1f5fcb] shrink-0" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="size-3.5 text-[#64748b] opacity-40 group-hover:opacity-100 transition-opacity shrink-0" />
+                            )}
+                          </button>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </>
+              ) : (
+                <tr>
+                  {allColumns.map((col, idx) => (
+                    <th
+                      key={col}
+                      scope="col"
+                      aria-sort={
+                        sortColumn === col
+                          ? sortDirection === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className={`group select-none border-b border-[#e2e8f3] bg-[#f5f8ff] p-0 text-xs font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${isNumericCol(col) ? "text-right" : "text-left"} ${idx === 0 ? "sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSort(col)}
+                        className={`flex w-full items-center gap-1.5 px-4 py-2.5 uppercase tracking-wider ${isNumericCol(col) ? "justify-end" : "justify-start"}`}
+                      >
+                        <span>{columnLabels.get(col) || formatMetricLabel(col)}</span>
+                        {sortColumn === col ? (
+                          sortDirection === "asc" ? (
+                            <ArrowUp className="size-3.5 text-[#1f5fcb] shrink-0" />
+                          ) : (
+                            <ArrowDown className="size-3.5 text-[#1f5fcb] shrink-0" />
+                          )
                         ) : (
-                          <ArrowDown className="size-3.5 text-[#1f5fcb] shrink-0" />
-                        )
-                      ) : (
-                        <ArrowUpDown className="size-3.5 text-[#94a3b8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                      )}
-                    </div>
-                  </th>
-                ))}
-              </tr>
+                          <ArrowUpDown className="size-3.5 text-[#64748b] opacity-40 group-hover:opacity-100 transition-opacity shrink-0" />
+                        )}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              )}
             </thead>
             <tbody>
               {pageRows.length > 0 ? (
@@ -389,7 +539,7 @@ function DynamicTable({
                     key={i}
                     className={`transition-colors hover:bg-[#f5f8ff] ${i % 2 === 0 ? "bg-white" : "bg-[#fafbff]"}`}
                   >
-                    {allColumns.map((col) => {
+                    {allColumns.map((col, colIdx) => {
                       const val = row[col];
                       const isNum = isNumericCol(col);
                       const display =
@@ -401,7 +551,13 @@ function DynamicTable({
                       return (
                         <td
                           key={col}
-                          className={`border-b border-[#eef0f5] px-4 py-2.5 ${isNum ? "text-right tabular-nums" : "text-left"} text-[#374151]`}
+                          className={`border-b border-[#eef0f5] px-4 py-2.5 ${isNum ? "text-right tabular-nums" : "text-left"} ${
+                            colIdx === 0
+                              ? `sticky left-0 z-10 font-medium text-[#1e2f52] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${
+                                  i % 2 === 0 ? "bg-white" : "bg-[#fafbff]"
+                                }`
+                              : "text-[#374151]"
+                          }`}
                         >
                           {display}
                         </td>
@@ -413,7 +569,7 @@ function DynamicTable({
                 <tr>
                   <td
                     colSpan={allColumns.length}
-                    className="px-4 py-10 text-center text-sm text-[#9ca3af]"
+                    className="px-4 py-10 text-center text-sm text-[#5f6773]"
                   >
                     {search
                       ? `Tidak ditemukan data dengan kata kunci "${search}".`
@@ -427,24 +583,26 @@ function DynamicTable({
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-[#f0f2f5] bg-[#fcfdfe] px-5 py-2.5">
-            <p className="m-0 text-[11px] text-[#9ca3af]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f2f5] bg-[#fcfdfe] px-5 py-2.5">
+            <p className="m-0 text-xs text-[#5f6773]">
               Halaman {page} dari {totalPages} ({sortedAndFiltered.length} baris)
             </p>
-            <div className="flex gap-1">
+            <div className="flex gap-1.5">
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded-lg border border-[#d6ddeb] px-3 py-1 text-xs font-medium text-[#374151] disabled:opacity-40 hover:bg-[#f0f4ff]"
+                className="rounded-lg border border-[#d6ddeb] px-3 py-1.5 text-xs font-medium text-[#374151] disabled:opacity-40 hover:bg-[#f0f4ff]"
               >
-                ‹ Prev
+                ‹ Sebelumnya
               </button>
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="rounded-lg border border-[#d6ddeb] px-3 py-1 text-xs font-medium text-[#374151] disabled:opacity-40 hover:bg-[#f0f4ff]"
+                className="rounded-lg border border-[#d6ddeb] px-3 py-1.5 text-xs font-medium text-[#374151] disabled:opacity-40 hover:bg-[#f0f4ff]"
               >
-                Next ›
+                Berikutnya ›
               </button>
             </div>
           </div>
@@ -453,7 +611,7 @@ function DynamicTable({
         {/* Footer note */}
         {totalPages <= 1 && (
           <div className="border-t border-[#f0f2f5] bg-[#fcfdfe] px-5 py-2.5">
-            <p className="m-0 text-[11px] text-[#9ca3af]">
+            <p className="m-0 text-xs text-[#5f6773]">
               Data ditampilkan berdasarkan sumber dataset yang telah diverifikasi.
             </p>
           </div>
@@ -614,6 +772,7 @@ export function DatasetDetailClient({
             <div className="relative">
               <select
                 id="dataset-metric-filter"
+                aria-label="Pilih indikator data"
                 value={selectedMetric}
                 onChange={(e) => setSelectedMetric(e.target.value)}
                 className="h-8 appearance-none rounded-lg border border-[#d6ddeb] bg-white pl-3 pr-7 text-sm text-[#2f2a28] focus:border-[#4b7fe0] focus:outline-none focus:ring-2 focus:ring-[#4b7fe0]/15"
@@ -636,6 +795,7 @@ export function DatasetDetailClient({
             <div className="relative">
               <select
                 id="dataset-period-filter"
+                aria-label="Pilih periode data"
                 value={selectedPeriod}
                 onChange={(e) => setSelectedPeriod(e.target.value)}
                 className="h-8 appearance-none rounded-lg border border-[#d6ddeb] bg-white pl-3 pr-7 text-sm text-[#2f2a28] focus:border-[#4b7fe0] focus:outline-none focus:ring-2 focus:ring-[#4b7fe0]/15"
@@ -655,6 +815,7 @@ export function DatasetDetailClient({
             <div className="relative">
               <select
                 id="dataset-aggregation-filter"
+                aria-label="Pilih metode agregasi"
                 value={selectedAggregation}
                 onChange={(e) => setSelectedAggregation(e.target.value as typeof selectedAggregation)}
                 className="h-8 appearance-none rounded-lg border border-[#d6ddeb] bg-white pl-3 pr-7 text-sm text-[#2f2a28] focus:border-[#4b7fe0] focus:outline-none focus:ring-2 focus:ring-[#4b7fe0]/15"

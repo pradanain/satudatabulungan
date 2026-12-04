@@ -3,6 +3,7 @@ import { InternalPasswordForm } from "@/components/internal/internal-password-fo
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { internalRoleLabels } from "@/lib/utils/internal-auth";
 import { loadInternalPortalStore } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 
@@ -12,13 +13,27 @@ export default async function InternalProfilePage() {
   const session = await requireInternalSession("profile");
   const store = await loadInternalPortalStore();
   const user = store.users.find((item) => item.id === session.userId);
+  const mustChangePassword = Boolean(session.mustChangePassword || user?.mustChangePassword);
 
   return (
     <InternalShell session={session} activeKey="profile">
       <InternalPageHeader
         title="Profil & Ubah Password"
-        description="Lihat ringkasan akun aktif dan perbarui password mock session untuk pengembangan lokal."
-        badges={<Badge variant="outline">{session.username}</Badge>}
+        description={
+          mustChangePassword
+            ? "Anda masih menggunakan password default. Silakan ubah password terlebih dahulu untuk melanjutkan."
+            : "Lihat ringkasan akun aktif dan perbarui password akun Anda."
+        }
+        badges={
+          <div className="flex items-center gap-2">
+            <Badge variant="outline">{session.username}</Badge>
+            {mustChangePassword ? (
+              <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800">
+                Wajib Ganti Password
+              </Badge>
+            ) : null}
+          </div>
+        }
       />
 
       <section className="grid gap-4 xl:grid-cols-[0.85fr_1.15fr]">
@@ -27,15 +42,19 @@ export default async function InternalProfilePage() {
           <div className="mt-4 grid gap-3 text-sm">
             <div>
               <p className="m-0 text-[var(--color-muted)]">Nama</p>
-              <p className="mb-0 mt-1 font-semibold">{user?.name}</p>
+              <p className="mb-0 mt-1 font-semibold">{user?.name ?? session.name}</p>
+            </div>
+            <div>
+              <p className="m-0 text-[var(--color-muted)]">Username</p>
+              <p className="mb-0 mt-1 font-semibold">{session.username}</p>
             </div>
             <div>
               <p className="m-0 text-[var(--color-muted)]">Email</p>
-              <p className="mb-0 mt-1 font-semibold">{user?.email}</p>
+              <p className="mb-0 mt-1 font-semibold">{user?.email ?? session.email}</p>
             </div>
             <div>
               <p className="m-0 text-[var(--color-muted)]">Role</p>
-              <p className="mb-0 mt-1 font-semibold">{session.role}</p>
+              <p className="mb-0 mt-1 font-semibold">{internalRoleLabels[session.role]}</p>
             </div>
             <div>
               <p className="m-0 text-[var(--color-muted)]">Organisasi</p>
@@ -44,7 +63,7 @@ export default async function InternalProfilePage() {
           </div>
         </Card>
 
-        <InternalPasswordForm />
+        <InternalPasswordForm forcePasswordChange={mustChangePassword} />
       </section>
     </InternalShell>
   );

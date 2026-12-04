@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Braces, Database, FileText, Scale } from "lucide-react";
+import { Database, Scale } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 export function IntegrationBanner() {
@@ -25,7 +25,8 @@ export function IntegrationBanner() {
                 <Database className="size-4" />
                 Dataset
               </Link>
-              <Link
+              {/* Disembunyikan sementara hingga fitur Permintaan Data & API matang */}
+              {/* <Link
                 href="/layanan-data/permintaan-data"
                 className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/95 px-4 text-sm font-semibold text-[#1f3359] transition hover:bg-white"
               >
@@ -38,7 +39,7 @@ export function IntegrationBanner() {
               >
                 <Braces className="size-4" />
                 API
-              </Link>
+              </Link> */}
               <Link
                 href="/publikasi-regulasi"
                 className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/95 px-4 text-sm font-semibold text-[#1f3359] transition hover:bg-white"

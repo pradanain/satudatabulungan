@@ -43,6 +43,9 @@ export function InfografisCarousel({ items }: InfografisCarouselProps) {
 
   useEffect(() => {
     if (pageCount <= 1 || isAutoScrollPaused) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
     const intervalId = window.setInterval(() => {
       setActivePage((prev) => (prev + 1) % pageCount);
     }, 4000);
@@ -110,7 +113,14 @@ export function InfografisCarousel({ items }: InfografisCarouselProps) {
                     </Link>
 
                     <h3 className="m-0 mt-4 line-clamp-3 font-(family-name:--font-heading) text-base font-semibold leading-snug tracking-tight text-(--color-text) sm:text-lg">
-                      {item.title}
+                      <Link
+                        href={item.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="transition-colors hover:text-(--color-primary)"
+                      >
+                        {item.title}
+                      </Link>
                     </h3>
                   </article>
                 ))}
@@ -133,7 +143,7 @@ export function InfografisCarousel({ items }: InfografisCarouselProps) {
             <ChevronLeft className="size-5" />
           </Button>
 
-          <div className="flex items-center gap-2" aria-label="Navigasi halaman infografis">
+          <div className="flex items-center gap-0.5" aria-label="Navigasi halaman infografis">
             {pages.map((_, index) => (
               <button
                 key={`dot-${index}`}
@@ -141,10 +151,14 @@ export function InfografisCarousel({ items }: InfografisCarouselProps) {
                 onClick={() => goToPage(index)}
                 aria-label={`Tampilkan halaman infografis ${index + 1}`}
                 aria-pressed={currentPage === index}
-                className={`h-2.5 rounded-full transition-all ${
-                  currentPage === index ? "w-10 bg-(--color-primary)" : "w-2.5 bg-[#c6cfdb]"
-                }`}
-              />
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full"
+              >
+                <span
+                  className={`block h-2.5 rounded-full transition-all ${
+                    currentPage === index ? "w-8 bg-(--color-primary)" : "w-2.5 bg-[#c6cfdb]"
+                  }`}
+                />
+              </button>
             ))}
           </div>
 

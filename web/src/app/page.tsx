@@ -159,8 +159,8 @@ export default async function Home() {
         highlights={["Akurat", "Mutakhir", "Terpadu", "Akuntabel"]}
         actionHref="/dataset"
         actionLabel="Jelajahi Dataset"
-        secondaryHref="/api"
-        secondaryLabel="Akses API"
+        secondaryHref="/publikasi"
+        secondaryLabel="Lihat Publikasi"
       />
 
       <SearchBar

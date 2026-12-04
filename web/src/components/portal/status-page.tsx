@@ -15,6 +15,8 @@ interface StatusPageProps {
     href: string;
     label: string;
   };
+  onRetry?: () => void;
+  retryLabel?: string;
   showBranding?: boolean;
 }
 
@@ -25,12 +27,14 @@ export function StatusPage({
   note,
   primaryAction = { href: "/", label: "Kembali ke Beranda" },
   secondaryAction,
+  onRetry,
+  retryLabel = "Coba Lagi",
   showBranding = true,
 }: StatusPageProps) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#f4f7fc] p-6">
       {showBranding ? (
-        <div className="absolute top-8 left-8 flex items-center gap-3">
+        <div className="mb-6 flex items-center gap-3 self-start sm:absolute sm:top-8 sm:left-8 sm:mb-0">
           <Link href="/" className="flex items-center gap-3">
             <div className="flex flex-col">
               <span className="text-[10px] font-bold tracking-widest text-[var(--color-primary)]">PEMERINTAH KABUPATEN</span>
@@ -53,7 +57,17 @@ export function StatusPage({
           {note ? <p className="m-0 mb-8 text-sm text-[#516175] bg-[#f8fbff] p-4 rounded-xl border border-[#e1e7f0]">{note}</p> : null}
           
           <div className="flex flex-wrap items-center justify-center gap-4">
-            <Button asChild size="lg" className="rounded-xl font-semibold">
+            {onRetry ? (
+              <Button type="button" size="lg" onClick={onRetry} className="rounded-xl font-semibold">
+                {retryLabel}
+              </Button>
+            ) : null}
+            <Button
+              asChild
+              variant={onRetry ? "outline" : "default"}
+              size="lg"
+              className="rounded-xl font-semibold"
+            >
               <Link href={primaryAction.href}>{primaryAction.label}</Link>
             </Button>
             {secondaryAction ? (

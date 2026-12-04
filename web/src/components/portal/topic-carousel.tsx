@@ -61,20 +61,16 @@ interface TopicCarouselProps {
   items: TopicCarouselItem[];
 }
 
-function resolveCardsPerPage(viewportWidth: number, totalItems: number) {
-  if (viewportWidth >= 1440) {
-    return Math.max(1, Math.ceil(totalItems / 2));
-  }
-
-  if (viewportWidth >= 1000) {
+function resolveCardsPerPage(viewportWidth: number) {
+  if (viewportWidth >= 1280) {
     return 4;
   }
 
-  if (viewportWidth >= 820) {
-    return 3;
+  if (viewportWidth >= 640) {
+    return 2;
   }
 
-  return 2;
+  return 1;
 }
 
 export function TopicCarousel({ title, description, items }: TopicCarouselProps) {
@@ -102,7 +98,7 @@ export function TopicCarousel({ title, description, items }: TopicCarouselProps)
       const compactLandscape = viewportWidth > viewportHeight && viewportHeight <= 760;
       const compactMobile = viewportWidth <= 480;
 
-      setCardsPerPage(resolveCardsPerPage(viewportWidth, items.length));
+      setCardsPerPage(resolveCardsPerPage(viewportWidth));
       setIsCompactLandscape(compactLandscape);
       setIsCompactMobile(compactMobile);
     };
@@ -117,6 +113,10 @@ export function TopicCarousel({ title, description, items }: TopicCarouselProps)
 
   useEffect(() => {
     if (pageCount <= 1 || isAutoScrollPaused) {
+      return;
+    }
+
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
 
@@ -303,7 +303,7 @@ export function TopicCarousel({ title, description, items }: TopicCarouselProps)
               <ChevronLeft className="size-5" />
             </Button>
 
-            <div className="flex items-center gap-2" aria-label="Navigasi halaman">
+            <div className="flex items-center gap-0.5" aria-label="Navigasi halaman">
               {pages.map((_, index) => (
                 <button
                   key={`page-${index + 1}`}
@@ -311,10 +311,14 @@ export function TopicCarousel({ title, description, items }: TopicCarouselProps)
                   onClick={() => goToPage(index)}
                   aria-label={`Tampilkan halaman ${index + 1}`}
                   aria-pressed={currentPage === index}
-                  className={`h-2.5 rounded-full transition-all ${
-                    currentPage === index ? "w-10 bg-(--color-primary)" : "w-2.5 bg-[#c6cfdb]"
-                  }`}
-                />
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full"
+                >
+                  <span
+                    className={`block h-2.5 rounded-full transition-all ${
+                      currentPage === index ? "w-8 bg-(--color-primary)" : "w-2.5 bg-[#c6cfdb]"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
 

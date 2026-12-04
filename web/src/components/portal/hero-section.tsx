@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Code2, Database, Quote } from "lucide-react";
+import { BookOpen, Database, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -22,6 +22,7 @@ export function HeroSection({
   title,
   description,
   slogan,
+  highlights,
   actionHref,
   actionLabel,
   secondaryHref,
@@ -50,6 +51,18 @@ export function HeroSection({
               <p className="m-0 max-w-lg text-base leading-relaxed text-[#5f5957] sm:text-[1.08rem]">
                 {description}
               </p>
+              {highlights && highlights.length > 0 ? (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {highlights.map((item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center rounded-full border border-(--color-border) bg-white/80 px-3 py-1 text-xs font-semibold text-(--color-text)"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
             </div>
 
             <div className="mt-7 flex flex-wrap gap-3">
@@ -69,7 +82,7 @@ export function HeroSection({
                   className="rounded-2xl border-[#cfd4df] bg-white px-6 text-base text-[#3f3a39]"
                 >
                   <Link href={secondaryHref} className="inline-flex items-center gap-2">
-                    <Code2 className="size-4.5" />
+                    <BookOpen className="size-4.5" />
                     {secondaryLabel}
                   </Link>
                 </Button>
@@ -78,7 +91,7 @@ export function HeroSection({
           </div>
 
           <aside
-            className="relative min-h-[220px] overflow-hidden bg-transparent sm:min-h-[250px]"
+            className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-transparent pt-4 sm:block sm:min-h-[280px] sm:pt-0"
             aria-label="Aksen visual Bulungan"
           >
             <div className="absolute inset-0 z-0">
@@ -119,23 +132,23 @@ export function HeroSection({
 
             <div className="pointer-events-none absolute inset-y-0 left-[46%] z-[1] w-[clamp(110px,24%,230px)] -translate-x-1/2 bg-[linear-gradient(90deg,rgba(236,230,167,0.05)_0%,rgba(243,238,189,0.26)_50%,rgba(236,230,167,0.05)_100%)] lg:left-[45%] xl:left-[44%]" />
 
+            {slogan ? (
+              <div className="relative z-[3] mx-4 mb-4 max-w-[280px] rounded-[24px] border border-white/80 bg-white/92 p-4 shadow-[0_12px_24px_rgba(33,41,52,0.12)] sm:absolute sm:inset-x-auto sm:right-[6%] sm:top-[10%] sm:mx-0 sm:mb-0 sm:w-[min(36%,300px)] sm:p-5">
+                <Quote className="size-6 text-[#4a4646] opacity-80 sm:size-7" />
+                <p className="mb-0 mt-1 font-[family-name:var(--font-heading)] text-[clamp(1.2rem,2vw,1.65rem)] font-medium italic leading-snug text-[#2f2525]">
+                  {slogan}
+                </p>
+              </div>
+            ) : null}
+
             <Image
               src="/assets/brand/landmarks/tugu-cinta-damai.png"
               alt="Tugu Cinta Damai"
               width={2877}
               height={7000}
               sizes="(min-width: 1536px) 9rem, (min-width: 1280px) 8rem, (min-width: 1024px) 7rem, (min-width: 640px) 6rem, 5rem"
-              className="absolute bottom-0 left-[46%] z-[2] h-auto w-[5rem] -translate-x-1/2 drop-shadow-[0_20px_42px_rgba(52,38,22,0.18)] sm:w-[6rem] lg:left-[45%] lg:w-[7rem] xl:left-[44%] xl:w-[8rem] 2xl:w-[9rem]"
+              className="relative z-[2] mx-auto mt-auto h-auto w-[4.75rem] drop-shadow-[0_20px_42px_rgba(52,38,22,0.18)] sm:absolute sm:bottom-0 sm:left-[38%] sm:mx-0 sm:w-[6rem] sm:-translate-x-1/2 lg:left-[44%] lg:w-[7rem] xl:left-[44%] xl:w-[8rem] 2xl:w-[9rem]"
             />
-
-            {slogan ? (
-              <div className="absolute inset-x-4 top-[10%] z-[3] mx-auto max-w-[280px] rounded-[24px] border border-white/80 bg-white/92 p-4 shadow-[0_12px_24px_rgba(33,41,52,0.12)] sm:inset-x-auto sm:right-[6%] sm:mx-0 sm:w-[min(34%,300px)] sm:p-5">
-                <Quote className="size-6 text-[#4a4646] opacity-80 sm:size-7" />
-                <p className="mb-0 mt-1 font-[family-name:var(--font-heading)] text-[clamp(1.35rem,2.2vw,1.85rem)] font-medium italic leading-snug text-[#2f2525]">
-                  {slogan}
-                </p>
-              </div>
-            ) : null}
           </aside>
         </div>
       </Card>

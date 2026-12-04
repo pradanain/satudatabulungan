@@ -36,23 +36,84 @@ import { canTransition, normalizeDatasetStatus, type WorkflowItem } from "@/lib/
 import { sanitizeStoredText } from "@/lib/utils/input-sanitizer";
 import { resolveLocalStorePath } from "@/lib/utils/local-store-path";
 
-const STORE_VERSION = 5;
+const STORE_VERSION = 6;
 const defaultSort: DatasetSort = "terbaru";
-const DEFAULT_DEV_INTERNAL_PASSWORD = "bulunganbisa";
 const PASSWORD_HASH_PREFIX = "scrypt";
 
-function getBootstrapPassword(): string {
-  const configured = process.env.INTERNAL_BOOTSTRAP_PASSWORD?.trim();
-  if (configured) {
-    return configured;
-  }
+type SeedAccountSpec = {
+  username: string;
+  password: string;
+  name: string;
+  role: InternalRole;
+  mustChangePassword: boolean;
+  email?: string;
+  orgId?: string;
+  shortName?: string;
+  category?: string;
+};
 
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("INTERNAL_BOOTSTRAP_PASSWORD wajib dikonfigurasi di production.");
-  }
-
-  return DEFAULT_DEV_INTERNAL_PASSWORD;
-}
+const SEED_ACCOUNT_SPECS: SeedAccountSpec[] = [
+  // Administrator Portal (tidak wajib ganti password)
+  {
+    username: "admin",
+    password: "Bpskabbulungan6502!",
+    name: "Administrator Portal",
+    role: "admin",
+    mustChangePassword: false,
+    email: "admin@bulungankab.go.id",
+    orgId: "opd-dkip",
+    shortName: "Administrator Portal",
+    category: "Pengelola Sistem",
+  },
+  // DAFTAR USERNAME PERANGKAT DAERAH (1 - 39)
+  { username: "disdikbud", password: "disdikbud", name: "Dinas Pendidikan dan Kebudayaan", role: "produsen", mustChangePassword: true, orgId: "opd-dikbud", shortName: "Disdikbud", category: "Layanan Dasar" },
+  { username: "dinkes", password: "dinkes", name: "Dinas Kesehatan", role: "produsen", mustChangePassword: true, orgId: "opd-dinkes", shortName: "Dinkes", category: "Layanan Dasar" },
+  { username: "dpupr", password: "dpupr", name: "Dinas Pekerjaan Umum dan Penataan Ruang", role: "produsen", mustChangePassword: true, orgId: "opd-dpupr", shortName: "DPUPR", category: "Infrastruktur" },
+  { username: "dprkpp", password: "dprkpp", name: "Dinas Perumahan Rakyat, Kawasan Permukiman dan Pertanahan", role: "produsen", mustChangePassword: true, orgId: "opd-pupr", shortName: "DPRKPP", category: "Infrastruktur" },
+  { username: "satpolpppmk", password: "satpolpppmk", name: "Satuan Polisi Pamong Praja dan Pemadam Kebakaran", role: "produsen", mustChangePassword: true, orgId: "opd-satpolpppmk", shortName: "Satpol PP & PMK", category: "Ketertiban Umum" },
+  { username: "bpbd", password: "bpbd", name: "Badan Penanggulangan Bencana Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bpbd", shortName: "BPBD", category: "Ketertiban Umum" },
+  { username: "dinsos", password: "dinsos", name: "Dinas Sosial", role: "produsen", mustChangePassword: true, orgId: "opd-dinsos", shortName: "Dinsos", category: "Layanan Dasar" },
+  { username: "dp3ap2kb", password: "dp3ap2kb", name: "Dinas Pemberdayaan Perempuan dan Perlindungan Anak serta Pengendalian Penduduk dan Keluarga Berencana", role: "produsen", mustChangePassword: true, orgId: "opd-dp3ap2kb", shortName: "DP3AP2KB", category: "Layanan Dasar" },
+  { username: "ketpang", password: "ketpang", name: "Dinas Ketahanan Pangan", role: "produsen", mustChangePassword: true, orgId: "opd-ketpang", shortName: "Dinas Ketahanan Pangan", category: "Perekonomian" },
+  { username: "dlh", password: "dlh", name: "Dinas Lingkungan Hidup", role: "produsen", mustChangePassword: true, orgId: "opd-dlh", shortName: "DLH", category: "Infrastruktur" },
+  { username: "disdukcapil", password: "disdukcapil", name: "Dinas Kependudukan dan Pencatatan Sipil", role: "produsen", mustChangePassword: true, orgId: "opd-disdukcapil", shortName: "Disdukcapil", category: "Layanan Dasar" },
+  { username: "dpmd", password: "dpmd", name: "Dinas Pemberdayaan Masyarakat dan Desa", role: "produsen", mustChangePassword: true, orgId: "opd-dpmd", shortName: "DPMD", category: "Pemerintahan" },
+  { username: "dishub", password: "dishub", name: "Dinas Perhubungan", role: "produsen", mustChangePassword: true, orgId: "opd-dishub", shortName: "Dishub", category: "Infrastruktur" },
+  { username: "dkip", password: "dkip", name: "Dinas Komunikasi, Informatika dan Persandian", role: "walidata", mustChangePassword: true, orgId: "opd-dkip", shortName: "DKIP", category: "Layanan Teknis" },
+  { username: "dkukmpp", password: "dkukmpp", name: "Dinas Koperasi Usaha Kecil dan Menengah, Perindustrian dan Perdagangan", role: "produsen", mustChangePassword: true, orgId: "opd-koperasi", shortName: "DKUKMPP", category: "Perekonomian" },
+  { username: "dpmptsp", password: "dpmptsp", name: "Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu", role: "produsen", mustChangePassword: true, orgId: "opd-dpmptsp", shortName: "DPMPTSP", category: "Perekonomian" },
+  { username: "dkop", password: "dkop", name: "Dinas Kepemudaan, Olahraga dan Pariwisata", role: "produsen", mustChangePassword: true, orgId: "opd-dkop", shortName: "DKOP", category: "Perekonomian" },
+  { username: "dpk", password: "dpk", name: "Dinas Perpustakaan dan Kearsipan", role: "produsen", mustChangePassword: true, orgId: "opd-dpk", shortName: "DPK", category: "Layanan Teknis" },
+  { username: "diskan", password: "diskan", name: "Dinas Perikanan", role: "produsen", mustChangePassword: true, orgId: "opd-diskan", shortName: "Dinas Perikanan", category: "Perekonomian" },
+  { username: "distan", password: "distan", name: "Dinas Pertanian", role: "produsen", mustChangePassword: true, orgId: "opd-pertanian", shortName: "Dinas Pertanian", category: "Perekonomian" },
+  { username: "disnakertrans", password: "disnakertrans", name: "Dinas Transmigrasi dan Tenaga Kerja", role: "produsen", mustChangePassword: true, orgId: "opd-disnakertrans", shortName: "Disnakertrans", category: "Perekonomian" },
+  { username: "setda", password: "setda", name: "Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-setda", shortName: "Setda", category: "Pemerintahan" },
+  { username: "setwan", password: "setwan", name: "Sekretariat DPRD", role: "produsen", mustChangePassword: true, orgId: "opd-setwan", shortName: "Setwan", category: "Pemerintahan" },
+  { username: "bappedalitbang", password: "bappedalitbang", name: "Badan Perencanaan Pembangunan Daerah, Penelitian dan Pengembangan", role: "sekretariat", mustChangePassword: true, orgId: "opd-bappedalitbang", shortName: "Bappeda Litbang", category: "Perencanaan" },
+  { username: "bkad", password: "bkad", name: "Badan Keuangan dan Aset Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bkad", shortName: "BKAD", category: "Keuangan" },
+  { username: "bapenda", password: "bapenda", name: "Badan Pendapatan Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bapenda", shortName: "Bapenda", category: "Keuangan" },
+  { username: "bkpsdm", password: "bkpsdm", name: "Badan Kepegawaian dan Pengembangan Sumber Daya Manusia", role: "produsen", mustChangePassword: true, orgId: "opd-bkpsdm", shortName: "BKPSDM", category: "Pemerintahan" },
+  { username: "inspektorat", password: "inspektorat", name: "Inspektorat", role: "produsen", mustChangePassword: true, orgId: "opd-inspektorat", shortName: "Inspektorat", category: "Pengawasan" },
+  { username: "bakesbangpol", password: "bakesbangpol", name: "Badan Kesatuan Bangsa dan Politik", role: "produsen", mustChangePassword: true, orgId: "opd-bakesbangpol", shortName: "Bakesbangpol", category: "Pemerintahan" },
+  { username: "kectanjungpalas", password: "kectanjungpalas", name: "Kecamatan Tanjung Palas", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalas", shortName: "Kec. Tanjung Palas", category: "Kecamatan" },
+  { username: "kectanjungpalasbarat", password: "kectanjungpalasbarat", name: "Kecamatan Tanjung Palas Barat", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalasbarat", shortName: "Kec. Tanjung Palas Barat", category: "Kecamatan" },
+  { username: "kectanjungpalasutara", password: "kectanjungpalasutara", name: "Kecamatan Tanjung Palas Utara", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalasutara", shortName: "Kec. Tanjung Palas Utara", category: "Kecamatan" },
+  { username: "kectanjungpalastimur", password: "kectanjungpalastimur", name: "Kecamatan Tanjung Palas Timur", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalastimur", shortName: "Kec. Tanjung Palas Timur", category: "Kecamatan" },
+  { username: "kectanjungselor", password: "kectanjungselor", name: "Kecamatan Tanjung Selor", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungselor", shortName: "Kec. Tanjung Selor", category: "Kecamatan" },
+  { username: "kectanjungpalastengah", password: "kectanjungpalastengah", name: "Kecamatan Tanjung Palas Tengah", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalastengah", shortName: "Kec. Tanjung Palas Tengah", category: "Kecamatan" },
+  { username: "kecpeso", password: "kecpeso", name: "Kecamatan Peso", role: "produsen", mustChangePassword: true, orgId: "opd-kecpeso", shortName: "Kec. Peso", category: "Kecamatan" },
+  { username: "kecpesohilir", password: "kecpesohilir", name: "Kecamatan Peso Hilir", role: "produsen", mustChangePassword: true, orgId: "opd-kecpesohilir", shortName: "Kec. Peso Hilir", category: "Kecamatan" },
+  { username: "kecsekatak", password: "kecsekatak", name: "Kecamatan Sekatak", role: "produsen", mustChangePassword: true, orgId: "opd-kecsekatak", shortName: "Kec. Sekatak", category: "Kecamatan" },
+  { username: "kecbunyu", password: "kecbunyu", name: "Kecamatan Bunyu", role: "produsen", mustChangePassword: true, orgId: "opd-kecbunyu", shortName: "Kec. Bunyu", category: "Kecamatan" },
+  // USULAN AKUN TAMBAHAN (1 - 7)
+  { username: "bps6502", password: "bps6502", name: "Badan Pusat Statistik Kabupaten Bulungan", role: "pembina", mustChangePassword: true, email: "bps6502@bps.go.id", orgId: "opd-bps", shortName: "BPS Bulungan", category: "Statistik" },
+  { username: "bappedalitbangkaltara", password: "bappedalitbangkaltara", name: "Badan Perencanaan Pembangunan Daerah, Penelitian dan Pengembangan Provinsi Kalimantan Utara", role: "viewer", mustChangePassword: true, email: "bappedalitbangkaltara@kaltaraprov.go.id", orgId: "opd-bappedalitbangkaltara", shortName: "Bappeda Litbang Prov. Kaltara", category: "Instansi Provinsi" },
+  { username: "bagorganisasi", password: "bagorganisasi", name: "Bagian Organisasi Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagorganisasi", shortName: "Bag. Organisasi Setda", category: "Pemerintahan" },
+  { username: "bagpemerintahan", password: "bagpemerintahan", name: "Bagian Pemerintahan Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagpemerintahan", shortName: "Bag. Pemerintahan Setda", category: "Pemerintahan" },
+  { username: "bagumum", password: "bagumum", name: "Bagian Umum Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagumum", shortName: "Bag. Umum Setda", category: "Pemerintahan" },
+  { username: "bidpsik", password: "bidpsik", name: "Bidang Perekonomian, SDA, Infrastruktur, dan Kewilayahan Bappeda Litbang", role: "produsen", mustChangePassword: true, orgId: "opd-bidpsik", shortName: "Bid. PSIK Bappeda Litbang", category: "Perencanaan" },
+  { username: "rsud", password: "rsud", name: "RSUD", role: "produsen", mustChangePassword: true, orgId: "opd-rsud", shortName: "RSUD", category: "Layanan Dasar" },
+];
 
 function getLocalPath(filename: string): string {
   return resolveLocalStorePath(filename, "internal-portal-store");
@@ -231,23 +292,27 @@ function buildOrganizations(): InternalOrganization[] {
       };
     });
 
-  // Ensure BPS exists
-  const hasBps = mapped.some((org) => org.id === "opd-bps");
-  if (!hasBps) {
-    mapped.push({
-      id: "opd-bps",
-      slug: "bps",
-      name: "Badan Pusat Statistik Kabupaten Bulungan",
-      shortName: "BPS Bulungan",
-      category: "Statistik",
-      leadName: "Kepala BPS",
-      leadTitle: "Kepala",
-      email: "bps@bps.go.id",
-      phone: "-",
-      datasetTarget: 15,
-      status: "Aktif",
-      lastUpdated: new Date().toISOString(),
-    });
+  // Ensure all organizations from SEED_ACCOUNT_SPECS exist
+  const existingIds = new Set(mapped.map((org) => org.id));
+  for (const spec of SEED_ACCOUNT_SPECS) {
+    const orgId = spec.orgId ?? `opd-${spec.username}`;
+    if (!existingIds.has(orgId)) {
+      mapped.push({
+        id: orgId,
+        slug: spec.username,
+        name: spec.name,
+        shortName: spec.shortName ?? spec.name,
+        category: spec.category ?? "Layanan Teknis",
+        leadName: "Kepala Instansi",
+        leadTitle: "Kepala",
+        email: spec.email ?? `${spec.username}@bulungankab.go.id`,
+        phone: "-",
+        datasetTarget: 10,
+        status: "Aktif",
+        lastUpdated: new Date().toISOString(),
+      });
+      existingIds.add(orgId);
+    }
   }
 
   const seenIds = new Set<string>();
@@ -258,73 +323,43 @@ function buildOrganizations(): InternalOrganization[] {
   });
 }
 
-function buildUsers(): InternalUser[] {
-  const bootstrapPassword = getBootstrapPassword();
-  const baseUsers: InternalUser[] = [
-    {
-      id: "user-sekretariat",
-      username: "sekretariat.bappeda",
-      password: hashInternalPassword(bootstrapPassword),
-      name: "Koordinator Sekretariat",
-      email: "sekretariat@bulungankab.go.id",
-      phone: "0811-5400-001",
-      role: "sekretariat",
-      title: "Koordinator Sekretariat Satu Data",
-      organizationId: "opd-bappedalitbang",
-      avatar: "female",
-      permissions: getRolePermissions("sekretariat"),
-      status: "Aktif",
-    },
-    {
-      id: "user-walidata",
-      username: "walidata.dkip",
-      password: hashInternalPassword(bootstrapPassword),
-      name: "Walidata DKIP",
-      email: "walidata@bulungankab.go.id",
-      phone: "0811-5400-002",
-      role: "walidata",
-      title: "Koordinator Walidata",
-      organizationId: "opd-dkip",
-      avatar: "male",
-      permissions: getRolePermissions("walidata"),
-      status: "Aktif",
-    },
-    {
-      id: "user-pembina",
-      username: "pembina.bps",
-      password: hashInternalPassword(bootstrapPassword),
-      name: "Pembina Data BPS",
-      email: "pembina@bps.go.id",
-      phone: "0811-5400-003",
-      role: "pembina",
-      title: "Pembina Data",
-      organizationId: "opd-bps",
-      avatar: "male",
-      permissions: getRolePermissions("pembina"),
-      status: "Aktif",
-    },
-  ];
+function getRoleTitle(role: InternalRole, orgName: string): string {
+  switch (role) {
+    case "admin":
+      return "Administrator Portal";
+    case "sekretariat":
+      return "Koordinator Sekretariat Satu Data";
+    case "walidata":
+      return "Koordinator Walidata";
+    case "pembina":
+      return "Pembina Data";
+    case "viewer":
+      return `Viewer (${orgName})`;
+    default:
+      return `Produsen Data ${orgName}`;
+  }
+}
 
-  const organizations = buildOrganizations();
-  const produsenUsers = organizations.map((org, index) => {
-    const slug = org.slug;
+function buildUsers(): InternalUser[] {
+  return SEED_ACCOUNT_SPECS.map((spec, index) => {
+    const orgId = spec.orgId ?? `opd-${spec.username}`;
+    const shortName = spec.shortName ?? spec.name;
     return {
-      id: `user-operator-${slug}`,
-      username: `operator.${slug}`,
-      password: hashInternalPassword(bootstrapPassword),
-      name: `Operator ${org.shortName}`,
-      email: `operator.${slug}@bulungankab.go.id`,
-      phone: `0811-5400-${200 + index}`,
-      role: "produsen" as const,
-      title: `Produsen Data ${org.shortName}`,
-      organizationId: org.id,
+      id: `user-${spec.username}`,
+      username: spec.username,
+      password: hashInternalPassword(spec.password),
+      name: spec.name,
+      email: spec.email ?? `${spec.username}@bulungankab.go.id`,
+      phone: "-",
+      role: spec.role,
+      title: getRoleTitle(spec.role, shortName),
+      organizationId: orgId,
       avatar: index % 2 === 0 ? ("male" as const) : ("female" as const),
-      permissions: getRolePermissions("produsen"),
+      permissions: getRolePermissions(spec.role),
       status: "Aktif" as const,
+      mustChangePassword: spec.mustChangePassword,
     };
   });
-
-  return [...baseUsers, ...produsenUsers];
 }
 
 function buildTopics(organizations: InternalOrganization[]): InternalTopicReference[] {
@@ -402,7 +437,7 @@ function buildSettings(): PortalSettings {
       "data-sekolah-dan-peserta-didik",
     ],
     notificationBanner: "Perbarui metadata minimum sebelum mengajukan dataset ke walidata.",
-    defaultWalidataUserId: "user-walidata",
+    defaultWalidataUserId: "user-dkip",
   };
 }
 
@@ -525,6 +560,7 @@ function buildSession(user: InternalUser, organizations: InternalOrganization[])
     role: user.role,
     organizationId: user.organizationId,
     organizationName: organization?.shortName ?? organization?.name ?? "Walidata",
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 }
 
@@ -682,10 +718,12 @@ export async function authenticateInternalUser(
   username: string,
   password: string,
 ): Promise<InternalSession | null> {
+  const normalizedIdentifier = username.trim().toLowerCase();
   const store = await loadInternalPortalStore();
   const user = store.users.find(
     (item) =>
-      item.username.toLowerCase() === username.toLowerCase() &&
+      (item.username.toLowerCase() === normalizedIdentifier ||
+        item.email.toLowerCase() === normalizedIdentifier) &&
       verifyInternalPassword(item.password, password) &&
       item.status === "Aktif",
   );
@@ -891,8 +929,8 @@ export function canSessionAccessNotification(
   notification: InternalNotification,
   session: InternalSession,
 ): boolean {
-  // Walidata can observe all notifications across organizations.
-  if (session.role === "walidata") {
+  // Admin and Walidata can observe all notifications across organizations.
+  if (session.role === "admin" || session.role === "walidata") {
     return true;
   }
 
@@ -1552,6 +1590,10 @@ export async function updateInternalPassword(
   currentPassword: string,
   nextPassword: string,
 ): Promise<void> {
+  if (currentPassword === nextPassword) {
+    throw new Error("Password baru tidak boleh sama dengan password saat ini.");
+  }
+
   await withInternalPortalStore(async (store) => {
     const user = store.users.find((item) => item.id === session.userId);
     if (!user) {
@@ -1563,6 +1605,7 @@ export async function updateInternalPassword(
     }
 
     user.password = hashInternalPassword(nextPassword);
+    user.mustChangePassword = false;
 
     return {
       store,
@@ -1924,6 +1967,316 @@ export async function updateInternalPublication(
     return {
       store: nextStore,
       result: updated,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Internal User Management (Admin / Walidata)
+// ---------------------------------------------------------------------------
+
+export interface PublicInternalUser {
+  id: string;
+  username: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: InternalRole;
+  title: string;
+  organizationId: string;
+  organizationName: string;
+  status: "Aktif" | "Nonaktif";
+  mustChangePassword: boolean;
+  permissions: string[];
+  lastLoginAt?: string;
+}
+
+export interface CreateInternalUserInput {
+  username: string;
+  password: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  role: InternalRole;
+  title?: string;
+  organizationId?: string;
+  status?: "Aktif" | "Nonaktif";
+  mustChangePassword?: boolean;
+}
+
+export interface UpdateInternalUserInput {
+  username?: string;
+  password?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  role?: InternalRole;
+  title?: string;
+  organizationId?: string;
+  status?: "Aktif" | "Nonaktif";
+  mustChangePassword?: boolean;
+}
+
+function toPublicInternalUser(
+  user: InternalUser,
+  organizations: InternalOrganization[],
+): PublicInternalUser {
+  const org = organizations.find((o) => o.id === user.organizationId);
+  return {
+    id: user.id,
+    username: user.username,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    title: user.title,
+    organizationId: user.organizationId,
+    organizationName: org?.name ?? org?.shortName ?? "-",
+    status: user.status,
+    mustChangePassword: Boolean(user.mustChangePassword),
+    permissions: getRolePermissions(user.role),
+    lastLoginAt: user.lastLoginAt,
+  };
+}
+
+export async function listInternalUsers(): Promise<{
+  users: PublicInternalUser[];
+  organizations: InternalOrganization[];
+}> {
+  const store = await loadInternalPortalStore();
+  return {
+    users: store.users.map((user) => toPublicInternalUser(user, store.organizations)),
+    organizations: store.organizations,
+  };
+}
+
+export async function createInternalUser(
+  session: InternalSession,
+  input: CreateInternalUserInput,
+): Promise<PublicInternalUser> {
+  if (!hasPermission(session, "portal.manage_users")) {
+    throw new Error("Anda tidak memiliki izin untuk menambah akun.");
+  }
+
+  const username = sanitizeStoredText(input.username.trim().toLowerCase()).replace(/\s+/g, "");
+  const name = sanitizeStoredText(input.name.trim());
+  const password = input.password.trim();
+
+  if (!username || username.length < 3) {
+    throw new Error("Username minimal 3 karakter dan tanpa spasi.");
+  }
+  if (!name) {
+    throw new Error("Nama instansi / akun wajib diisi.");
+  }
+  if (!password || password.length < 4) {
+    throw new Error("Password minimal 4 karakter.");
+  }
+
+  const role = normalizeInternalRole(input.role);
+
+  return withInternalPortalStore(async (store) => {
+    const duplicate = store.users.some((u) => u.username.toLowerCase() === username);
+    if (duplicate) {
+      throw new Error(`Username "${username}" sudah digunakan.`);
+    }
+
+    const organizationId = input.organizationId?.trim() || "opd-dkip";
+    const org = store.organizations.find((o) => o.id === organizationId);
+    const shortName = org?.shortName ?? name;
+
+    const newUser: InternalUser = {
+      id: `user-${slugify(username) || randomUUID().slice(0, 8)}-${randomUUID().slice(0, 4)}`,
+      username,
+      password: hashInternalPassword(password),
+      name,
+      email: sanitizeStoredText(input.email?.trim() || `${username}@bulungankab.go.id`),
+      phone: sanitizeStoredText(input.phone?.trim() || "-"),
+      role,
+      title: sanitizeStoredText(input.title?.trim() || getRoleTitle(role, shortName)),
+      organizationId,
+      avatar: "male",
+      permissions: getRolePermissions(role),
+      status: input.status === "Nonaktif" ? "Nonaktif" : "Aktif",
+      mustChangePassword: input.mustChangePassword !== undefined ? Boolean(input.mustChangePassword) : true,
+    };
+
+    const auditEntry: InternalAuditLog = {
+      id: `audit-${randomUUID().slice(0, 8)}`,
+      module: "users",
+      action: "create_user",
+      summary: `Menambahkan akun "${newUser.username}" (${newUser.name}) dengan role ${newUser.role}.`,
+      createdAt: new Date().toISOString(),
+      actorUserId: session.userId,
+      actorName: session.name,
+      actorRole: session.role,
+      severity: "info",
+      organizationId: newUser.organizationId,
+    };
+
+    return {
+      store: {
+        ...store,
+        users: [...store.users, newUser],
+        auditLogs: [auditEntry, ...store.auditLogs].slice(0, 500),
+      },
+      result: toPublicInternalUser(newUser, store.organizations),
+    };
+  });
+}
+
+export async function updateInternalUser(
+  session: InternalSession,
+  userId: string,
+  input: UpdateInternalUserInput,
+): Promise<PublicInternalUser> {
+  if (!hasPermission(session, "portal.manage_users")) {
+    throw new Error("Anda tidak memiliki izin untuk mengubah akun.");
+  }
+
+  return withInternalPortalStore(async (store) => {
+    const index = store.users.findIndex((u) => u.id === userId);
+    if (index < 0) {
+      throw new Error("Akun tidak ditemukan.");
+    }
+
+    const existing = store.users[index];
+    const nextUsername =
+      input.username !== undefined
+        ? sanitizeStoredText(input.username.trim().toLowerCase()).replace(/\s+/g, "")
+        : existing.username;
+
+    if (!nextUsername || nextUsername.length < 3) {
+      throw new Error("Username minimal 3 karakter dan tanpa spasi.");
+    }
+
+    if (
+      nextUsername !== existing.username.toLowerCase() &&
+      store.users.some((u) => u.id !== userId && u.username.toLowerCase() === nextUsername)
+    ) {
+      throw new Error(`Username "${nextUsername}" sudah digunakan.`);
+    }
+
+    const nextName = input.name !== undefined ? sanitizeStoredText(input.name.trim()) : existing.name;
+    if (!nextName) {
+      throw new Error("Nama instansi / akun wajib diisi.");
+    }
+
+    const nextRole = input.role !== undefined ? normalizeInternalRole(input.role) : existing.role;
+    const nextStatus =
+      input.status !== undefined
+        ? input.status === "Nonaktif"
+          ? "Nonaktif"
+          : "Aktif"
+        : existing.status;
+
+    if (userId === session.userId && nextStatus === "Nonaktif") {
+      throw new Error("Anda tidak dapat menonaktifkan akun Anda sendiri.");
+    }
+
+    let nextPasswordHash = existing.password;
+    let passwordChanged = false;
+    if (input.password !== undefined && input.password.trim().length > 0) {
+      const rawPassword = input.password.trim();
+      if (rawPassword.length < 4) {
+        throw new Error("Password minimal 4 karakter.");
+      }
+      nextPasswordHash = hashInternalPassword(rawPassword);
+      passwordChanged = true;
+    }
+
+    const nextOrganizationId =
+      input.organizationId !== undefined && input.organizationId.trim()
+        ? input.organizationId.trim()
+        : existing.organizationId;
+
+    const updatedUser: InternalUser = {
+      ...existing,
+      username: nextUsername,
+      password: nextPasswordHash,
+      name: nextName,
+      email: input.email !== undefined ? sanitizeStoredText(input.email.trim()) : existing.email,
+      phone: input.phone !== undefined ? sanitizeStoredText(input.phone.trim() || "-") : existing.phone,
+      role: nextRole,
+      title: input.title !== undefined ? sanitizeStoredText(input.title.trim()) : existing.title,
+      organizationId: nextOrganizationId,
+      permissions: getRolePermissions(nextRole),
+      status: nextStatus,
+      mustChangePassword:
+        input.mustChangePassword !== undefined
+          ? Boolean(input.mustChangePassword)
+          : existing.mustChangePassword,
+    };
+
+    const nextUsers = [...store.users];
+    nextUsers[index] = updatedUser;
+
+    const auditEntry: InternalAuditLog = {
+      id: `audit-${randomUUID().slice(0, 8)}`,
+      module: "users",
+      action: "update_user",
+      summary: `Memperbarui akun "${updatedUser.username}" (${updatedUser.name}, role: ${updatedUser.role}${passwordChanged ? ", password diperbarui" : ""}).`,
+      createdAt: new Date().toISOString(),
+      actorUserId: session.userId,
+      actorName: session.name,
+      actorRole: session.role,
+      severity: passwordChanged ? "warning" : "info",
+      organizationId: updatedUser.organizationId,
+    };
+
+    return {
+      store: {
+        ...store,
+        users: nextUsers,
+        auditLogs: [auditEntry, ...store.auditLogs].slice(0, 500),
+      },
+      result: toPublicInternalUser(updatedUser, store.organizations),
+    };
+  });
+}
+
+export async function deleteInternalUser(
+  session: InternalSession,
+  userId: string,
+): Promise<{ deletedId: string; deletedUsername: string }> {
+  if (!hasPermission(session, "portal.manage_users")) {
+    throw new Error("Anda tidak memiliki izin untuk menghapus akun.");
+  }
+
+  if (session.userId === userId) {
+    throw new Error("Anda tidak dapat menghapus akun yang sedang digunakan untuk login.");
+  }
+
+  return withInternalPortalStore(async (store) => {
+    const target = store.users.find((u) => u.id === userId);
+    if (!target) {
+      throw new Error("Akun tidak ditemukan.");
+    }
+
+    const nextUsers = store.users.filter((u) => u.id !== userId);
+
+    const auditEntry: InternalAuditLog = {
+      id: `audit-${randomUUID().slice(0, 8)}`,
+      module: "users",
+      action: "delete_user",
+      summary: `Menghapus akun "${target.username}" (${target.name}).`,
+      createdAt: new Date().toISOString(),
+      actorUserId: session.userId,
+      actorName: session.name,
+      actorRole: session.role,
+      severity: "warning",
+      organizationId: target.organizationId,
+    };
+
+    return {
+      store: {
+        ...store,
+        users: nextUsers,
+        auditLogs: [auditEntry, ...store.auditLogs].slice(0, 500),
+      },
+      result: {
+        deletedId: target.id,
+        deletedUsername: target.username,
+      },
     };
   });
 }

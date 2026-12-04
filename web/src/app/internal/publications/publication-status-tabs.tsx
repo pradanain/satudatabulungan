@@ -37,7 +37,7 @@ const TAB_CONFIG: {
   },
   {
     key: "diajukan",
-    label: "Submitted",
+    label: "Diajukan",
     colorClass: "text-blue-600",
     activeBg: "bg-white shadow-sm border-b-2 border-blue-500 text-blue-700",
   },
@@ -58,8 +58,8 @@ const TAB_CONFIG: {
 const BADGE_COLOR: Record<PublicationStatusTab, string> = {
   semua: "bg-gray-100 text-gray-600",
   draft: "bg-gray-100 text-gray-600",
-  diajukan: "bg-amber-100 text-amber-700",
-  diperiksa: "bg-blue-100 text-blue-700",
+  diajukan: "bg-blue-100 text-blue-700",
+  diperiksa: "bg-amber-100 text-amber-700",
   published: "bg-emerald-100 text-emerald-700",
 };
 
@@ -83,6 +83,7 @@ export function PublicationStatusTabs({
           <Link
             key={tab.key}
             href={buildHref(tab.key)}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-medium transition-all rounded-t-lg -mb-px",
               isActive

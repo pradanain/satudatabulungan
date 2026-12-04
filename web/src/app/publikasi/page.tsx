@@ -80,23 +80,25 @@ export default function PublikasiHubPage() {
                 Pusat <span className="text-(--color-primary)">Publikasi</span>
               </>
             }
-            description="Akses publikasi resmi pemerintah kabupaten bulungan yang meliputi berita terbaru, buku digital, infografis data, regulasi, dan petunjuk teknis."
+            description="Akses publikasi resmi Pemerintah Kabupaten Bulungan yang meliputi berita terbaru, buku digital, infografis data, regulasi, dan petunjuk teknis."
             decoration={
-              <div className="absolute bottom-0 right-[clamp(1rem,5vw,3rem)] z-2 flex items-end gap-0">
-                <Image
-                  src="/assets/brand/illustrations/bulungan-laki-laki.png"
-                  alt="Maskot Bulungan Laki-laki"
-                  width={360}
-                  height={520}
-                  className="h-[clamp(10rem,18vw,14rem)] w-auto object-contain object-bottom drop-shadow-[0_12px_24px_rgba(40,46,56,0.15)] transition-transform hover:translate-y-[-5px]"
-                />
-                <Image
-                  src="/assets/brand/illustrations/bulungan-perempuan.png"
-                  alt="Maskot Bulungan Perempuan"
-                  width={340}
-                  height={500}
-                  className="relative -ml-[20%] h-[clamp(8rem,14vw,10rem)] w-auto object-contain object-bottom drop-shadow-[0_12px_24px_rgba(40,46,56,0.15)] transition-transform hover:translate-y-[-5px]"
-                />
+              <div className="absolute inset-y-0 right-[clamp(1.25rem,5vw,3.25rem)] z-2 flex items-center">
+                <div className="flex items-end">
+                  <Image
+                    src="/assets/brand/illustrations/bulungan-laki-laki.png"
+                    alt="Maskot Bulungan Laki-laki"
+                    width={360}
+                    height={520}
+                    className="h-[clamp(9.5rem,16vw,12.5rem)] w-auto object-contain object-bottom drop-shadow-[0_12px_24px_rgba(40,46,56,0.15)] transition-transform hover:-translate-y-1"
+                  />
+                  <Image
+                    src="/assets/brand/illustrations/bulungan-perempuan.png"
+                    alt="Maskot Bulungan Perempuan"
+                    width={340}
+                    height={500}
+                    className="relative -ml-[18%] h-[clamp(8.25rem,14vw,10.75rem)] w-auto object-contain object-bottom drop-shadow-[0_12px_24px_rgba(40,46,56,0.15)] transition-transform hover:-translate-y-1"
+                  />
+                </div>
               </div>
             }
           />

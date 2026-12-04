@@ -31,17 +31,20 @@ export function ApiCodeTabs({ examples, className }: ApiCodeTabsProps) {
   return (
     <div className={cn("overflow-hidden rounded-xl bg-[#0a132b] shadow-2xl border border-white/10", className)}>
       {/* Tab Header */}
-      <div className="flex items-center justify-between border-b border-white/5 bg-white/[0.03] px-4">
-        <div className="flex gap-1 overflow-x-auto no-scrollbar">
+      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4">
+        <div role="tablist" aria-label="Contoh bahasa pemrograman" className="flex gap-1 overflow-x-auto no-scrollbar">
           {examples.map((ex) => (
             <button
               key={ex.lang}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === ex.lang}
               onClick={() => setActiveTab(ex.lang)}
               className={cn(
                 "px-4 py-3 text-xs font-bold uppercase tracking-wider transition-all relative whitespace-nowrap",
-                activeTab === ex.lang 
-                  ? "text-(--color-accent-gold)" 
-                  : "text-white/40 hover:text-white/70"
+                activeTab === ex.lang
+                  ? "text-(--color-accent-gold)"
+                  : "text-white/75 hover:text-white",
               )}
             >
               {ex.label}
@@ -51,12 +54,14 @@ export function ApiCodeTabs({ examples, className }: ApiCodeTabsProps) {
             </button>
           ))}
         </div>
-        
+
         <Button
+          type="button"
           variant="ghost"
           size="icon"
           onClick={handleCopy}
-          className="size-8 text-white/40 hover:text-white hover:bg-white/10"
+          aria-label={copied ? "Kode disalin" : "Salin kode"}
+          className="size-8 text-white/75 hover:text-white hover:bg-white/10"
         >
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
