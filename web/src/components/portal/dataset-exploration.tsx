@@ -8,6 +8,7 @@ import {
   formatNumber,
   formatMetricLabel,
   isAggregateRegionName,
+  isBulunganDistrictName,
 } from "@/lib/utils/dataset-schema";
 
 interface DatasetExplorationProps {
@@ -68,6 +69,17 @@ export function DatasetExploration({
   const maxItem = regionValues[0];
   const minItem = regionValues[regionValues.length - 1];
   const maxVal = maxItem?.value ?? 1;
+  const isRegionDimension =
+    Boolean(schema.regionCodeKey) ||
+    regionValues.some((entry) => isBulunganDistrictName(entry.name));
+  const rawDimKey = schema.regionNameKey?.trim() ?? "";
+  const isGenericDimKey = !rawDimKey || rawDimKey.toLowerCase() === "area";
+  const dimensionLabel = isRegionDimension
+    ? "Wilayah"
+    : isGenericDimKey
+    ? "Kategori"
+    : formatMetricLabel(rawDimKey);
+  const topSectionTitle = `Top ${dimensionLabel}`;
 
   // Grafik batang horizontal
   const isSeries = schema.hasPeriod && data.length > 0;
@@ -238,7 +250,9 @@ export function DatasetExploration({
                   </strong>
                   <div className="min-w-0">
                     <h4 className="m-0 text-sm font-semibold">Rata-rata</h4>
-                    <p className="mt-1 text-sm text-[#6b7280] break-words">Dari {regionValues.length} wilayah</p>
+                    <p className="mt-1 text-sm text-[#6b7280] break-words">
+                      Dari {regionValues.length} {dimensionLabel.toLowerCase()}
+                    </p>
                   </div>
                 </li>
               </ul>
@@ -246,12 +260,12 @@ export function DatasetExploration({
 
             {/* Distribusi kontribusi */}
             <article className="rounded-2xl border border-[#d6deed] bg-white p-4 shadow-[0_8px_20px_rgba(41,59,94,0.05)]">
-              <h3 className="m-0 text-lg font-semibold text-[#1e2f52]">Top Wilayah</h3>
+              <h3 className="m-0 text-lg font-semibold text-[#1e2f52]">{topSectionTitle}</h3>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[200px] border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr>
-                      <th className="border-b border-[#dee5f2] py-1.5 text-left font-semibold">Wilayah</th>
+                      <th className="border-b border-[#dee5f2] py-1.5 text-left font-semibold">{dimensionLabel}</th>
                       <th className="border-b border-[#dee5f2] py-1.5 text-right font-semibold">{metricLabel}</th>
                       <th className="border-b border-[#dee5f2] py-1.5 text-right font-semibold">%</th>
                     </tr>

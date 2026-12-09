@@ -28,10 +28,16 @@ function getCkanBaseCandidates(): URL[] {
   return parsed;
 }
 
-function getAllowedUploadHosts(requestUrl: URL, hostHeader: string | null): Set<string> {
+function getAllowedUploadHosts(
+  requestUrl: URL,
+  hostHeader: string | null,
+  forwardedHostHeader?: string | null,
+): Set<string> {
   const hosts = new Set<string>([requestUrl.host.toLowerCase()]);
-  if (hostHeader?.trim()) {
-    hosts.add(hostHeader.split(",")[0].trim().toLowerCase());
+  for (const rawHost of [hostHeader, forwardedHostHeader]) {
+    if (rawHost?.trim()) {
+      hosts.add(rawHost.split(",")[0].trim().toLowerCase());
+    }
   }
 
   for (const candidate of [
@@ -69,6 +75,7 @@ function extractSafeUploadFileName(
   rawUrl: string,
   requestUrl: URL,
   hostHeader: string | null,
+  forwardedHostHeader?: string | null,
 ): string | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
@@ -79,7 +86,7 @@ function extractSafeUploadFileName(
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const parsed = new URL(trimmed);
-      const allowedHosts = getAllowedUploadHosts(requestUrl, hostHeader);
+      const allowedHosts = getAllowedUploadHosts(requestUrl, hostHeader, forwardedHostHeader);
       const isLocalLoopback =
         parsed.hostname.toLowerCase() === "localhost" || parsed.hostname === "127.0.0.1";
       if (!allowedHosts.has(parsed.host.toLowerCase()) && !isLocalLoopback) {
@@ -118,7 +125,12 @@ function isAllowedResourcePathname(pathname: string): boolean {
   );
 }
 
-function resolveTargetUrl(rawUrl: string): URL | null {
+function resolveTargetUrls(
+  rawUrl: string,
+  requestUrl: URL,
+  hostHeader: string | null,
+  forwardedHostHeader?: string | null,
+): { primary: URL; fallback?: URL } | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return null;
@@ -134,21 +146,28 @@ function resolveTargetUrl(rawUrl: string): URL | null {
   if (/^https?:\/\//i.test(trimmed)) {
     try {
       const absolute = new URL(trimmed);
-      const allowedHosts = new Set(bases.map((base) => base.host.toLowerCase()));
+      const allowedHosts = new Set([
+        ...bases.map((base) => base.host.toLowerCase()),
+        ...getAllowedUploadHosts(requestUrl, hostHeader, forwardedHostHeader),
+      ]);
       const host = absolute.host.toLowerCase();
       const hostname = absolute.hostname.toLowerCase();
 
-      // Jika host adalah CKAN (publik/internal) atau localhost/127.0.0.1 bawaan CKAN lokal
+      // Jika host adalah CKAN (publik/internal), host situs, atau localhost/127.0.0.1
       if (allowedHosts.has(host) || hostname === "localhost" || hostname === "127.0.0.1") {
         if (!isAllowedResourcePathname(absolute.pathname)) {
           return null;
         }
 
-        // Tulis ulang (rewrite) agar selalu fetch ke internalBase untuk menghindari masalah NAT/DNS
-        return new URL(absolute.pathname + absolute.search, internalBase);
+        // Tulis ulang (rewrite) agar fetch ke internalBase untuk menghindari masalah NAT/DNS
+        const primary = new URL(absolute.pathname + absolute.search, internalBase);
+        return {
+          primary,
+          fallback: primary.toString() !== absolute.toString() ? absolute : undefined,
+        };
       }
 
-      // Tolak URL eksternal selain CKAN
+      // Tolak URL eksternal selain CKAN/situs
       return null;
     } catch {
       return null;
@@ -161,7 +180,7 @@ function resolveTargetUrl(rawUrl: string): URL | null {
     return null;
   }
 
-  return resolved;
+  return { primary: resolved };
 }
 
 function sanitizeFilename(name: string | null, sourcePath?: string): string {
@@ -264,10 +283,13 @@ export async function GET(request: Request) {
   }
 
   const session = await getInternalSessionFromCookieHeader(request.headers.get("cookie"));
+  const hostHeader = request.headers.get("host");
+  const forwardedHostHeader = request.headers.get("x-forwarded-host");
   const localUploadFileName = extractSafeUploadFileName(
     rawUrl,
     requestUrl,
-    request.headers.get("host"),
+    hostHeader,
+    forwardedHostHeader,
   );
 
   if (localUploadFileName) {
@@ -298,13 +320,15 @@ export async function GET(request: Request) {
     }
   }
 
-  const targetUrl = resolveTargetUrl(rawUrl);
-  if (!targetUrl) {
+  const resolvedTargets = resolveTargetUrls(rawUrl, requestUrl, hostHeader, forwardedHostHeader);
+  if (!resolvedTargets) {
     return NextResponse.json(
       { success: false, error: "URL resource tidak valid atau tidak diizinkan." },
       { status: 400 },
     );
   }
+
+  const targetUrl = resolvedTargets.primary;
 
   if (!session) {
     const allowedCkan = await canPublicDownloadCkanPathname(targetUrl.pathname);
@@ -317,18 +341,39 @@ export async function GET(request: Request) {
   }
 
   const fileName = sanitizeFilename(rawName, targetUrl.pathname);
+  const fetchHeaders: Record<string, string> = { Accept: "*/*" };
+  const ckanApiKey = process.env.CKAN_API_KEY?.trim();
+  if (ckanApiKey) {
+    fetchHeaders.Authorization = ckanApiKey;
+  }
 
   try {
-    const upstream = await fetchWithTimeout(targetUrl.toString(), {
-      method: "GET",
-      headers: { Accept: "*/*" },
-      cache: "no-store",
-    });
+    const candidates = resolvedTargets.fallback
+      ? [resolvedTargets.primary, resolvedTargets.fallback]
+      : [resolvedTargets.primary];
 
-    if (!upstream.ok || !upstream.body) {
+    let upstream: Response | null = null;
+    for (const candidate of candidates) {
+      try {
+        const res = await fetchWithTimeout(candidate.toString(), {
+          method: "GET",
+          headers: fetchHeaders,
+          cache: "no-store",
+        });
+        if (res.ok && res.body) {
+          upstream = res;
+          break;
+        }
+        upstream = res;
+      } catch {
+        // Try next candidate URL
+      }
+    }
+
+    if (!upstream || !upstream.ok || !upstream.body) {
       return NextResponse.json(
         { success: false, error: "File tidak tersedia di sumber resource." },
-        { status: upstream.status || 404 },
+        { status: upstream?.status || 404 },
       );
     }
 

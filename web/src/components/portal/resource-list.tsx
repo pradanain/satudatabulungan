@@ -116,7 +116,6 @@ export function ResourceList({ resources }: ResourceListProps) {
                       <Button asChild variant="secondary" size="sm" className="h-9 w-9 rounded-lg p-0">
                         <a
                           href={`/api/resources/download?url=${encodeURIComponent(resource.url)}&name=${encodeURIComponent(resource.name)}`}
-                          download
                           title="Unduh berkas"
                           aria-label={`Unduh berkas ${resource.name}`}
                         >

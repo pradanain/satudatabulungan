@@ -185,7 +185,7 @@ export function TopicCarousel({ title, description, items }: TopicCarouselProps)
   const navSpacingClass = isCompactMobile ? "mt-2" : isCompactLandscape ? "mt-3" : "mt-4";
 
   return (
-    <section aria-label="Topik data prioritas" className="rounded-[28px] bg-[#f1f4f8] p-4 sm:p-6 xl:p-8">
+    <section aria-label="Topik data prioritas" className="py-2 sm:py-3">
       <div className="mb-5 text-center md:mb-6">
         <h2 className="m-0 font-(family-name:--font-heading) text-3xl font-semibold leading-tight tracking-tight text-(--color-text) sm:text-4xl">
           {title}
