@@ -19,6 +19,7 @@ services/ckan/storage/
 .env
 .env.*
 !.env.example
+!.env.production.example
 services/deploy/env/*.env
 services/deploy/env/*.env.local
 !services/deploy/env/*.env.example
