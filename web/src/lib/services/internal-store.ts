@@ -1891,9 +1891,12 @@ export async function updateInternalPassword(
   session: InternalSession,
   currentPassword: string,
   nextPassword: string,
+  options?: { skipCurrentPasswordCheck?: boolean },
 ): Promise<{ sessionVersion: number }> {
-  if (currentPassword === nextPassword) {
-    throw new Error("Password baru tidak boleh sama dengan password saat ini.");
+  const skipCurrentCheck = Boolean(options?.skipCurrentPasswordCheck);
+
+  if (!skipCurrentCheck && currentPassword === nextPassword) {
+    throw new Error("Kata sandi baru tidak boleh sama dengan kata sandi saat ini.");
   }
 
   return withInternalPortalStore(async (store) => {
@@ -1902,7 +1905,14 @@ export async function updateInternalPassword(
       throw new Error("User internal tidak ditemukan.");
     }
 
-    if (!verifyInternalPassword(user.password, currentPassword)) {
+    if (skipCurrentCheck) {
+      if (!user.mustChangePassword && !session.mustChangePassword) {
+        throw new Error("Password saat ini wajib diisi.");
+      }
+      if (verifyInternalPassword(user.password, nextPassword)) {
+        throw new Error("Kata sandi baru tidak boleh sama dengan kata sandi saat ini.");
+      }
+    } else if (!verifyInternalPassword(user.password, currentPassword)) {
       throw new Error("Password saat ini tidak sesuai.");
     }
 

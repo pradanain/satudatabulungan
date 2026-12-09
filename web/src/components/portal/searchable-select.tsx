@@ -81,7 +81,7 @@ export function SearchableSelect({
   };
 
   return (
-    <div className={cn("relative w-full", className)} ref={containerRef}>
+    <div className={cn("relative w-full min-w-0", className)} ref={containerRef}>
       <button
         ref={triggerRef}
         id={triggerId}
@@ -93,12 +93,12 @@ export function SearchableSelect({
         aria-label={placeholder}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "flex h-11 w-full cursor-pointer items-center justify-between rounded-2xl border border-[#d1d9e6] bg-white px-4 text-left text-sm font-medium shadow-sm transition-all hover:bg-slate-50",
+          "flex h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-2xl border border-[#d1d9e6] bg-white px-4 text-left text-sm font-medium shadow-sm transition-all hover:bg-slate-50",
           isOpen && "border-(--color-primary) ring-4 ring-(--color-primary)/5",
           !value && "text-(--color-muted)",
         )}
       >
-        <span className="truncate">{displayValue}</span>
+        <span className="min-w-0 flex-1 truncate">{displayValue}</span>
         <ChevronDown
           className={cn("size-4 shrink-0 text-(--color-muted) transition-transform duration-200", isOpen && "rotate-180")}
         />

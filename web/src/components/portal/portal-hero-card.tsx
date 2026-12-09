@@ -35,9 +35,9 @@ export function PortalHeroCard({
         background: "linear-gradient(96deg, #ffffff 0%, #fffefb 25%, #f9f5e9 45%, #f5efdd 55%, #f2eee4 65%, #ebedf2 75%, #e3ebf8 88%, #dce7f7 100%)"
       }}
     >
-      <div className="grid min-h-72 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="grid min-h-56 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         {/* Left Content: Structured Information */}
-        <div className={cn("relative z-2 flex flex-col justify-center overflow-hidden bg-transparent px-6 py-8 sm:px-10 sm:py-10", leftContentClassName)}>
+        <div className={cn("relative z-2 flex flex-col justify-center overflow-hidden bg-transparent px-6 py-6 sm:px-8 sm:py-7", leftContentClassName)}>
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.08] [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.78)_1px,transparent_0)] [background-size:3px_3px]"
             aria-hidden="true"
@@ -52,10 +52,10 @@ export function PortalHeroCard({
             <h1 className="m-0 font-(family-name:--font-heading) text-3xl font-semibold leading-[1.1] tracking-tight text-(--color-text) sm:text-4xl lg:text-5xl">
               {title}
             </h1>
-            <p className="mb-0 mt-5 max-w-2xl text-sm leading-relaxed text-[#5f5957] sm:text-base lg:text-[1.05rem]">
+            <p className="mb-0 mt-4 max-w-2xl text-sm leading-relaxed text-[#5f5957] sm:text-base lg:text-[1.05rem]">
               {description}
             </p>
-            {actions && <div className="mt-8 flex flex-wrap gap-3">{actions}</div>}
+            {actions && <div className="mt-5 flex flex-wrap gap-3">{actions}</div>}
           </div>
         </div>
 

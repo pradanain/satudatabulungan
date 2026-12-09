@@ -13,7 +13,10 @@ import {
   isUpstreamNetworkError,
   summarizeUpstreamError,
 } from "@/lib/utils/upstream-error";
+import { readFile } from "node:fs/promises";
+import { basename, resolve } from "node:path";
 import { buildDatasetPreviewFromSheet, parseWorkbookFromBuffer } from "@/lib/utils/excel-parser";
+import { getCandidateLocalUploadsDirs } from "@/lib/utils/local-store-path";
 import type { DatasetAdapter } from "./dataset-adapter";
 
 interface CkanOrganization {
@@ -460,7 +463,104 @@ function buildPreviewFromRecords(records: RawRecord[], topic: string): Dataset["
   };
 }
 
-async function loadPreviewFromResources(
+function extractLocalUploadFilename(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  let pathname = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      pathname = new URL(trimmed).pathname;
+    } catch {
+      return null;
+    }
+  }
+
+  const cleanPath = pathname.split("?")[0]?.split("#")[0] ?? "";
+  if (!cleanPath.startsWith("/uploads/")) {
+    return null;
+  }
+
+  const fileName = cleanPath.slice("/uploads/".length);
+  return /^[a-zA-Z0-9._-]+$/.test(fileName) ? fileName : null;
+}
+
+async function readLocalUploadArrayBuffer(rawUrl: string): Promise<ArrayBuffer | null> {
+  const fileName = extractLocalUploadFilename(rawUrl);
+  if (!fileName) return null;
+
+  const safeName = basename(fileName);
+  for (const dir of getCandidateLocalUploadsDirs()) {
+    const targetPath = resolve(dir, safeName);
+    if (!targetPath.startsWith(resolve(dir))) continue;
+    try {
+      const buf = await readFile(targetPath);
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    } catch {
+      // Try next candidate directory
+    }
+  }
+
+  return null;
+}
+
+function buildResourceFetchCandidates(ckanBaseUrl: string, rawUrl: string): string[] {
+  const trimmed = rawUrl.trim();
+  const base = ckanBaseUrl.replace(/\/+$/, "");
+  const candidates: string[] = [];
+
+  if (trimmed.startsWith("http")) {
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        base &&
+        (parsed.pathname.startsWith("/dataset/") ||
+          parsed.pathname.startsWith("/storage/") ||
+          parsed.pathname.startsWith("/api/"))
+      ) {
+        candidates.push(`${base}${parsed.pathname}${parsed.search}`);
+      }
+    } catch {
+      // Ignore invalid URL
+    }
+    candidates.push(trimmed);
+  } else if (base) {
+    candidates.push(`${base}/${trimmed.replace(/^\/+/, "")}`);
+  }
+
+  return [...new Set(candidates)];
+}
+
+async function fetchResourceBuffer(ckanBaseUrl: string, rawUrl: string): Promise<ArrayBuffer | null> {
+  const localBuffer = await readLocalUploadArrayBuffer(rawUrl);
+  if (localBuffer) {
+    return localBuffer;
+  }
+
+  const apiKey = process.env.CKAN_API_KEY?.trim();
+  const headers: Record<string, string> = { Accept: "*/*" };
+  if (apiKey) {
+    headers.Authorization = apiKey;
+  }
+
+  for (const url of buildResourceFetchCandidates(ckanBaseUrl, rawUrl)) {
+    try {
+      const response = await fetch(url, {
+        headers,
+        next: { revalidate: 120 },
+      });
+      if (response.ok) {
+        return await response.arrayBuffer();
+      }
+    } catch {
+      // Try next candidate URL
+    }
+  }
+
+  return null;
+}
+
+export async function buildPreviewFromResources(
   ckanBaseUrl: string,
   resources: Array<{ format: DatasetFormat; url: string }>,
   topic: string,
@@ -472,29 +572,21 @@ async function loadPreviewFromResources(
   );
 
   for (const resource of candidates) {
-    const absoluteUrl = resource.url.startsWith("http")
-      ? resource.url
-      : `${ckanBaseUrl.replace(/\/+$/, "")}/${resource.url.replace(/^\/+/, "")}`;
-
     try {
-      const response = await fetch(absoluteUrl, {
-        headers: { Accept: "*/*" },
-        next: { revalidate: 120 },
-      });
-      if (!response.ok) {
+      const arrayBuffer = await fetchResourceBuffer(ckanBaseUrl, resource.url);
+      if (!arrayBuffer) {
         continue;
       }
 
       let records: RawRecord[] = [];
 
       if (resource.format === "JSON") {
-        const raw = await response.text();
+        const raw = new TextDecoder("utf-8").decode(new Uint8Array(arrayBuffer));
         records = parseJsonRecords(raw);
       } else if (resource.format === "CSV") {
-        const raw = await response.text();
+        const raw = new TextDecoder("utf-8").decode(new Uint8Array(arrayBuffer));
         records = parseCsvRecords(raw);
       } else if (resource.format === "XLSX") {
-        const arrayBuffer = await response.arrayBuffer();
         const workbook = await parseWorkbookFromBuffer(arrayBuffer, "XLSX");
         const firstSheet = workbook.sheets[0];
         if (firstSheet) {
@@ -577,7 +669,7 @@ async function mapPackageToDataset(
 
   const preview =
     options?.buildPreviewFromResource && options?.ckanBaseUrl
-      ? (await loadPreviewFromResources(options.ckanBaseUrl, resources, topic)) ?? fallbackPreview
+      ? (await buildPreviewFromResources(options.ckanBaseUrl, resources, topic)) ?? fallbackPreview
       : fallbackPreview;
 
   return {

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils/cn";
 import { type ActiveMenu, PortalHeader } from "@/components/portal/portal-header";
 import { PortalFooter } from "@/components/portal/portal-footer";
+import { getOptionalInternalSession } from "@/lib/utils/internal-auth-server";
 
 interface PortalPageShellProps {
   activeMenu?: ActiveMenu;
@@ -9,7 +10,9 @@ interface PortalPageShellProps {
   mainClassName?: string;
 }
 
-export function PortalPageShell({ activeMenu = "none", children, mainClassName }: PortalPageShellProps) {
+export async function PortalPageShell({ activeMenu = "none", children, mainClassName }: PortalPageShellProps) {
+  const session = await getOptionalInternalSession().catch(() => null);
+
   return (
     <div className="page-shell">
       <a
@@ -18,7 +21,7 @@ export function PortalPageShell({ activeMenu = "none", children, mainClassName }
       >
         Lewati ke konten utama
       </a>
-      <PortalHeader activeMenu={activeMenu} />
+      <PortalHeader activeMenu={activeMenu} isAuthenticated={Boolean(session)} />
       <main id="main-content" className={cn("portal-shell flex min-h-0 flex-1 flex-col gap-4 py-4 sm:gap-5 sm:py-5", mainClassName)}>
         {children}
       </main>

@@ -65,7 +65,7 @@ function FilterForm({
         <input type="hidden" name="pageSize" value={pageSize} suppressHydrationWarning />
 
         <div className="space-y-6">
-          <div className="grid gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             <label htmlFor={compact ? "filter-topic-mobile" : "filter-topic"} className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
               <span className="h-1 w-1 rounded-full bg-(--color-primary)" aria-hidden="true" />
               Topik
@@ -81,7 +81,7 @@ function FilterForm({
             />
           </div>
 
-          <div className="grid gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             <label htmlFor={compact ? "filter-org-mobile" : "filter-org"} className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
               <span className="h-1 w-1 rounded-full bg-(--color-primary)" aria-hidden="true" />
               Organisasi
@@ -97,7 +97,7 @@ function FilterForm({
             />
           </div>
 
-          <div className="grid gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2">
             <label htmlFor={compact ? "filter-year-mobile" : "filter-year"} className="flex items-center gap-2 text-sm font-bold text-[#2d2826]">
               <span className="h-1 w-1 rounded-full bg-(--color-primary)" aria-hidden="true" />
               Tahun
@@ -146,7 +146,7 @@ function FilterForm({
 export function FilterPanel({ options, activeFilters, pageSize }: FilterPanelProps) {
   return (
     <aside className="hidden min-w-0 lg:block" aria-label="Filter dataset">
-      <Card className="sticky top-[calc(var(--portal-header-h,96px)+1rem)] z-30 min-w-0 p-5">
+      <Card className="sticky top-[calc(var(--portal-header-h,76px)+1rem)] z-20 min-w-0 p-5">
         <h2 className="m-0 font-(family-name:--font-heading) text-3xl font-semibold leading-tight">
           Filter Dataset
         </h2>

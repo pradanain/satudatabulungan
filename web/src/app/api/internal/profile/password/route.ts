@@ -26,16 +26,17 @@ export async function POST(request: Request) {
       );
     }
 
+    const isForcedChange = Boolean(session.mustChangePassword);
     const payload = (await request.json()) as PasswordPayload;
     const currentPassword = payload.currentPassword?.trim() ?? "";
     const nextPassword = payload.nextPassword?.trim() ?? "";
     const confirmPassword = payload.confirmPassword?.trim() ?? "";
 
-    if (!currentPassword || !nextPassword || !confirmPassword) {
+    if ((!isForcedChange && !currentPassword) || !nextPassword || !confirmPassword) {
       return NextResponse.json(
         {
           success: false,
-          error: "Semua field password wajib diisi.",
+          error: "Semua field kata sandi wajib diisi.",
         },
         { status: 400 },
       );
@@ -45,7 +46,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Password baru minimal 8 karakter.",
+          error: "Kata sandi baru minimal 8 karakter.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const hasUpper = /[A-Z]/.test(nextPassword);
+    const hasLower = /[a-z]/.test(nextPassword);
+    const hasNumberOrSymbol = /[0-9]/.test(nextPassword) || /[^A-Za-z0-9]/.test(nextPassword);
+    if (!hasUpper || !hasLower || !hasNumberOrSymbol) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Kata sandi baru harus memuat kombinasi huruf besar, huruf kecil, dan angka atau simbol.",
         },
         { status: 400 },
       );
@@ -55,13 +69,15 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Konfirmasi password baru tidak cocok.",
+          error: "Konfirmasi kata sandi baru tidak cocok.",
         },
         { status: 400 },
       );
     }
 
-    const { sessionVersion } = await updateInternalPassword(session, currentPassword, nextPassword);
+    const { sessionVersion } = await updateInternalPassword(session, currentPassword, nextPassword, {
+      skipCurrentPasswordCheck: isForcedChange,
+    });
 
     const updatedSession = {
       ...session,

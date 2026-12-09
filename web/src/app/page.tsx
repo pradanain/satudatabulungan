@@ -182,7 +182,7 @@ export default async function Home() {
         items={topicItems}
       />
 
-      <section className="rounded-[28px] bg-[#f1f4f8] p-4 sm:p-6 xl:p-8" aria-label="Berita Satu Data">
+      <section className="py-2 sm:py-3" aria-label="Berita Satu Data">
         <div className="grid gap-5 xl:grid-cols-[clamp(280px,27vw,420px)_minmax(0,1fr)] xl:items-stretch">
           <div className="flex h-full flex-col justify-center gap-4 p-3 text-left sm:p-4">
             <div className="w-full">
@@ -210,7 +210,7 @@ export default async function Home() {
                 return (
                   <Card
                     key={`${item.href}-${item.date}`}
-                    className="flex h-full flex-col overflow-hidden border-[#d2d9e4] bg-white p-0 shadow-none transition hover:border-[#bcc7d8] hover:shadow-[0_8px_24px_rgba(25,35,52,0.08)]"
+                    className="flex h-full flex-col overflow-hidden rounded-3xl border-(--color-border) bg-white p-0 shadow-[0_10px_22px_rgba(33,41,52,0.07)] transition hover:-translate-y-0.5 hover:border-[#bcc7d8] hover:shadow-[0_14px_28px_rgba(25,35,52,0.1)]"
                   >
                     <div className="h-1.5 w-full bg-[#8fc8bb]" />
                     <Link href={item.href} target="_blank" rel="noreferrer" className="block">
@@ -278,7 +278,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="rounded-[28px] bg-[#f1f4f8] p-4 sm:p-6 xl:p-8" aria-label="Infografis Satu Data">
+      <section className="py-2 sm:py-3" aria-label="Infografis Satu Data">
         <div className="mb-5 text-center md:mb-6">
           <h2 className="m-0 font-(family-name:--font-heading) text-3xl font-semibold leading-tight tracking-tight text-(--color-text) sm:text-4xl">
             Infografis Satu Data

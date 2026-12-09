@@ -17,9 +17,15 @@
   --color-footer-bg: #261d1d;
   --shadow-card: 0 8px 24px rgba(33, 41, 52, 0.1);
   --container-width: 1100px;
-  --portal-max-width: 1360px;
+  --portal-max-width: 1220px;
   --internal-container-width: 1280px;
-  --portal-header-h: 96px;
+  --portal-header-h: 76px;
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: 14px;
+  }
 }
 
 @layer base {

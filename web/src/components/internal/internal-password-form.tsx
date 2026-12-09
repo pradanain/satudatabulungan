@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils/cn";
+import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { ToastNotification } from "@/components/ui/toast-popup";
 
 function RequirementItem({ fulfilled, label }: { fulfilled: boolean; label: string }) {
@@ -32,6 +33,7 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
   
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNext, setShowNext] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   
   const [form, setForm] = useState({
     currentPassword: "",
@@ -45,12 +47,10 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
   const reqMatch = form.nextPassword !== "" && form.nextPassword === form.confirmPassword;
   
   const validRequirements = [reqLength, reqCase, reqNumberSymbol, reqMatch].filter(Boolean).length;
-  const isFormValid = validRequirements === 4 && form.currentPassword !== "";
+  const isFormValid = validRequirements === 4 && (forcePasswordChange || form.currentPassword !== "");
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isFormValid) return;
-    
+  async function submitPasswordUpdate() {
+    setShowConfirmDialog(false);
     setIsPending(true);
     setMessage(null);
     setErrorMessage(null);
@@ -66,10 +66,10 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
 
       const data = (await response.json()) as { success?: boolean; error?: string };
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? "Gagal memperbarui password.");
+        throw new Error(data.error ?? "Gagal memperbarui kata sandi.");
       }
 
-      setMessage("Password berhasil diperbarui.");
+      setMessage("Kata sandi berhasil diperbarui.");
       setForm({
         currentPassword: "",
         nextPassword: "",
@@ -83,10 +83,22 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
         router.refresh();
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Gagal memperbarui password.");
+      setErrorMessage(error instanceof Error ? error.message : "Gagal memperbarui kata sandi.");
     } finally {
       setIsPending(false);
     }
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!isFormValid) return;
+
+    if (forcePasswordChange) {
+      setShowConfirmDialog(true);
+      return;
+    }
+
+    await submitPasswordUpdate();
   }
 
   return (
@@ -102,9 +114,11 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
             <div className="rounded-lg bg-amber-50 p-3.5 flex gap-3 text-amber-800 border border-amber-200">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-600" />
               <div className="text-xs leading-relaxed">
-                <p className="font-bold">Wajib Ganti Password Default</p>
-                <p className="mt-0.5">
-                  Demi keamanan akun, Anda wajib mengganti password default sebelum dapat mengakses menu portal lainnya.
+                <p className="font-bold">Wajib Ganti Kata Sandi</p>
+                <p className="mt-1">
+                  Demi keamanan akun, Anda wajib mengganti kata sandi sebelum mengakses portal. Harap ingat kata sandi
+                  baru Anda untuk akses berikutnya. Kata sandi harus minimal 8 karakter dan memuat kombinasi huruf besar,
+                  huruf kecil, serta angka atau simbol.
                 </p>
               </div>
             </div>
@@ -118,29 +132,33 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
           )}
 
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="current-password" className="text-sm font-semibold text-[var(--color-text)]">Password Saat Ini</label>
-              <div className="relative">
-                <Input
-                  id="current-password"
-                  type={showCurrent ? "text" : "password"}
-                  value={form.currentPassword}
-                  onChange={(event) => setForm((current) => ({ ...current, currentPassword: event.target.value }))}
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrent(!showCurrent)}
-                  aria-label={showCurrent ? "Sembunyikan password saat ini" : "Tampilkan password saat ini"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                >
-                  {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
+            {!forcePasswordChange && (
+              <div className="space-y-1.5">
+                <label htmlFor="current-password" className="text-sm font-semibold text-[var(--color-text)]">Password Saat Ini</label>
+                <div className="relative">
+                  <Input
+                    id="current-password"
+                    type={showCurrent ? "text" : "password"}
+                    value={form.currentPassword}
+                    onChange={(event) => setForm((current) => ({ ...current, currentPassword: event.target.value }))}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrent(!showCurrent)}
+                    aria-label={showCurrent ? "Sembunyikan password saat ini" : "Tampilkan password saat ini"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  >
+                    {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="space-y-1.5">
-              <label htmlFor="next-password" className="text-sm font-semibold text-[var(--color-text)]">Password Baru</label>
+              <label htmlFor="next-password" className="text-sm font-semibold text-[var(--color-text)]">
+                {forcePasswordChange ? "Kata Sandi Baru" : "Password Baru"}
+              </label>
               <div className="relative">
                 <Input
                   id="next-password"
@@ -161,7 +179,9 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="confirm-password" className="text-sm font-semibold text-[var(--color-text)]">Konfirmasi Password Baru</label>
+              <label htmlFor="confirm-password" className="text-sm font-semibold text-[var(--color-text)]">
+                {forcePasswordChange ? "Konfirmasi Kata Sandi" : "Konfirmasi Password Baru"}
+              </label>
               <Input
                 id="confirm-password"
                 type="password"
@@ -201,10 +221,19 @@ export function InternalPasswordForm({ forcePasswordChange = false }: { forcePas
 
         <div className="border-t border-[var(--color-border)] p-5">
           <Button type="submit" className="w-full" disabled={isPending || !isFormValid}>
-            {isPending ? "Menyimpan..." : "Simpan Password Baru"}
+            {isPending ? "Menyimpan..." : forcePasswordChange ? "Konfirmasi" : "Simpan Password Baru"}
           </Button>
         </div>
       </Card>
+      <ConfirmationDialog
+        open={showConfirmDialog}
+        onOpenChange={setShowConfirmDialog}
+        title="Simpan Kata Sandi Baru?"
+        description="Pastikan Anda sudah mencatat atau mengingat kata sandi baru ini untuk akses berikutnya. Lanjutkan menyimpan?"
+        confirmLabel="Ya, Simpan"
+        cancelLabel="Batal"
+        onConfirm={submitPasswordUpdate}
+      />
       <ToastNotification message={errorMessage} type="error" onClose={() => setErrorMessage(null)} />
       <ToastNotification message={message} type="success" onClose={() => setMessage(null)} />
     </form>

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { CkanDatasetAdapter } from "@/lib/adapters/ckan-dataset-adapter";
+import { CkanDatasetAdapter, buildPreviewFromResources } from "@/lib/adapters/ckan-dataset-adapter";
 import type { DatasetAdapter } from "@/lib/adapters/dataset-adapter";
 import { MockDatasetAdapter } from "@/lib/adapters/mock-dataset-adapter";
 import { getRuntimeConfig } from "@/lib/config";
@@ -217,6 +217,20 @@ export async function getDatasetBySlug(
       dataset = await mockAdapter.getDatasetBySlug(slug, options);
     } catch (err) {
       console.warn(`[dataset-service] Gagal memuat fallback data lokal untuk slug: ${slug}`, err);
+    }
+  }
+
+  if (dataset && options?.includePreview !== false && (!dataset.preview || dataset.preview.rows.length === 0) && dataset.resources.length > 0) {
+    const fallbackPreview = await buildPreviewFromResources(
+      config.ckanBaseUrl,
+      dataset.resources,
+      dataset.topic,
+    ).catch(() => null);
+    if (fallbackPreview && fallbackPreview.rows.length > 0) {
+      dataset = {
+        ...dataset,
+        preview: fallbackPreview,
+      };
     }
   }
 

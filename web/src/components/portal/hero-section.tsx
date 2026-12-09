@@ -36,16 +36,16 @@ export function HeroSection({
           background: "linear-gradient(90deg, #ffffff 0%, #ffffff 35%, #f7f5f2 45%, #e8e7e6 55%, #ece7b1 70%, #f3efc8 85%, #f0e5dc 100%)"
         }}
       >
-        <div className="grid min-h-[250px] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
-          <div className="relative z-[2] flex flex-col justify-center bg-transparent px-5 py-5 sm:px-7 sm:py-6 lg:px-8 lg:py-7">
-            <div className="space-y-4">
+        <div className="grid min-h-[220px] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
+          <div className="relative z-[2] flex flex-col justify-center bg-transparent px-5 py-5 sm:px-7 sm:py-6 lg:px-8 lg:py-6">
+            <div className="space-y-3">
               <Badge
                 variant="outline"
                 className="w-fit border-transparent bg-transparent px-0 py-0 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-primary)] shadow-none"
               >
                 {eyebrow}
               </Badge>
-              <h1 className="m-0 max-w-xl font-[family-name:var(--font-heading)] text-3xl font-semibold leading-[1.1] tracking-tight text-[#09090b] sm:text-4xl lg:text-5xl xl:text-6xl">
+              <h1 className="m-0 max-w-xl font-[family-name:var(--font-heading)] text-3xl font-semibold leading-[1.1] tracking-tight text-[#09090b] sm:text-4xl lg:text-[2.75rem] xl:text-[3.15rem]">
                 {title}
               </h1>
               <p className="m-0 max-w-lg text-base leading-relaxed text-[#5f5957] sm:text-[1.08rem]">
@@ -65,7 +65,7 @@ export function HeroSection({
               ) : null}
             </div>
 
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-3">
               {actionHref && actionLabel ? (
                 <Button asChild size="lg" className="rounded-2xl px-6 text-base">
                   <Link href={actionHref} className="inline-flex items-center gap-2">
@@ -91,7 +91,7 @@ export function HeroSection({
           </div>
 
           <aside
-            className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-transparent pt-4 sm:block sm:min-h-[280px] sm:pt-0"
+            className="relative flex min-h-[220px] flex-col justify-between overflow-hidden bg-transparent pt-4 sm:block sm:min-h-[240px] sm:pt-0"
             aria-label="Aksen visual Bulungan"
           >
             <div className="absolute inset-0 z-0">

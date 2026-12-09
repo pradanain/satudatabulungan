@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Menu } from "lucide-react";
+import { ChevronDown, LayoutDashboard, Menu } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -28,6 +28,7 @@ export type ActiveMenu =
 
 interface PortalHeaderProps {
   activeMenu?: ActiveMenu;
+  isAuthenticated?: boolean;
 }
 
 type MenuItem = {
@@ -77,7 +78,7 @@ const menuItems: readonly MenuItem[] = [
   },
 ];
 
-export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
+export function PortalHeader({ activeMenu = "none", isAuthenticated = false }: PortalHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [openMobileDropdownKey, setOpenMobileDropdownKey] = useState<Exclude<ActiveMenu, "none"> | null>(null);
@@ -117,7 +118,7 @@ export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
   return (
     <header ref={headerRef} className="sticky top-0 left-0 z-40 w-full bg-(--color-bg)">
       <div className="portal-shell-bleed overflow-visible border border-t-0 border-(--color-border) bg-white">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 px-4 py-3 sm:px-8 sm:py-4 lg:px-10 lg:py-5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 px-4 py-2.5 sm:px-6 sm:py-3 lg:px-8 lg:py-3">
           <div className="order-1 flex items-center gap-2">
             <Sheet open={isMobileMenuOpen} onOpenChange={handleMobileMenuChange}>
               <SheetTrigger
@@ -339,9 +340,18 @@ export function PortalHeader({ activeMenu = "none" }: PortalHeaderProps) {
           </nav>
 
           <div className="order-2 ml-auto flex items-center md:order-3 md:ml-0 lg:mr-2 xl:mr-3">
-            <Button asChild className="rounded-full px-4 sm:px-6 font-bold">
-              <Link href="/internal">Login</Link>
-            </Button>
+            {isAuthenticated ? (
+              <Button asChild className="rounded-full px-4 sm:px-5 font-bold">
+                <Link href="/internal/dashboard" className="inline-flex items-center gap-1.5">
+                  <LayoutDashboard className="size-4" />
+                  <span>Dashboard</span>
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild className="rounded-full px-4 sm:px-6 font-bold">
+                <Link href="/internal">Login</Link>
+              </Button>
+            )}
           </div>
         </div>
 
