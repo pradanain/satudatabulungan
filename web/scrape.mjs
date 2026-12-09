@@ -19,7 +19,10 @@ function resolveApiKey() {
   } catch (e) {}
   return "default-key";
 }
-const apiKey = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJqdGkiOiJxSHF2elJVNnQ4dEh6dkNxcXY5TDJCWG81SzRPbEZFWm81M1hjZ182N3RNIiwiaWF0IjoxNzc4NTcyMTc3fQ.2MZHhzIBt_KiJTCmKF2XJUJGY811OG5QPvvmJvizwpM';
+const apiKey = resolveApiKey();
+if (!apiKey || apiKey === "default-key") {
+  throw new Error("CKAN_API_KEY wajib diset di environment.");
+}
 
 async function action(name, payload = {}) {
   const tmpFile = join(tmpdir(), `ckan-payload-${Math.random().toString(36).slice(2)}.json`);

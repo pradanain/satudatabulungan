@@ -20,6 +20,7 @@ import {
   normalizeDatasetFilters,
   normalizePositiveInteger,
 } from "@/lib/services/dataset-service";
+import { listPublicDatasets } from "@/lib/services/internal-store";
 import type { DatasetFilters } from "@/lib/types/dataset";
 import { AsyncTimeoutError, withTimeout } from "@/lib/utils/async-timeout";
 import { buildPageMetadata } from "@/lib/utils/metadata";
@@ -37,7 +38,7 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export const dynamic = "force-dynamic";
-const DATASET_CATALOG_SOURCE_TIMEOUT_MS = 4_000;
+const DATASET_CATALOG_SOURCE_TIMEOUT_MS = 6_500;
 
 function logDatasetCatalogFallback(source: string, error: unknown) {
   if (error instanceof AsyncTimeoutError) {
@@ -65,9 +66,9 @@ export default async function DatasetPage({ searchParams }: DatasetPageProps) {
     getPublicDatasets(filters),
     DATASET_CATALOG_SOURCE_TIMEOUT_MS,
     "Timeout mengambil dataset katalog.",
-  ).catch((error) => {
+  ).catch(async (error) => {
     logDatasetCatalogFallback("Dataset", error);
-    return [];
+    return listPublicDatasets(filters).catch(() => []);
   });
   const optionsPromise = withTimeout(
     getPublicDatasetFilterOptions({ q: filters.q }),

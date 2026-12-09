@@ -201,7 +201,7 @@ async function ensurePackage(def, contentType = "dataset") {
       title: def.title,
       notes: def.notes,
       owner_org: def.owner,
-      private: false,
+      private: Boolean(def.private) || contentType === "accounts",
       tags: (def.tags || []).map((name) => ({ name })),
       extras: [
         { key: "content_type", value: contentType },
@@ -337,9 +337,10 @@ try {
       topic: "Internal",
       year: "2026",
       period: "2026",
+      private: true,
       tags: ["internal", "akun", "role", "permission"],
       extraEntries: [{ key: "portal_accounts_json", value: JSON.stringify(accountRows) }],
-      resources: [{ name: "portal-akun-role-bulungan.json", format: "JSON", description: "Daftar akun-role (tanpa kredensial).", content: JSON.stringify(publicAccountRows, null, 2) }],
+      resources: [],
     },
     "accounts",
   );

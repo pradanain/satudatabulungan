@@ -12,7 +12,7 @@
  * Schema dideteksi secara dinamis — tidak hardcode laki_laki/perempuan/total.
  */
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { Filter, ChevronDown, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -625,6 +625,7 @@ function DynamicTable({
 
 interface DatasetDetailClientProps {
   preview: DatasetPreview;
+  slug?: string;
   title?: string;
   organization?: string;
   topic?: string;
@@ -635,11 +636,18 @@ interface DatasetDetailClientProps {
 
 export function DatasetDetailClient({ 
   preview,
+  slug,
   title,
   organization,
   topic,
   lastUpdated,
 }: DatasetDetailClientProps) {
+  useEffect(() => {
+    if (!slug) return;
+    void fetch(`/api/datasets/${encodeURIComponent(slug)}/view`, {
+      method: "POST",
+    }).catch(() => {});
+  }, [slug]);
   const data = useMemo(() => previewRowsToRecords(preview), [preview]);
   const schema = useMemo(() => detectDatasetSchema(data), [data]);
   const availableMetrics = useMemo(

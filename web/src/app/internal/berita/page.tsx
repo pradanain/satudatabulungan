@@ -5,7 +5,12 @@ import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  ensureLocalDataSyncedToCkan,
+  getMergedInternalPublicationsForType,
+} from "@/lib/services/ckan-local-sync-service";
 import { getNews, mapPortalDatasetToPublication } from "@/lib/services/ckan-portal-api";
+import { isSameOrgId } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { hasPermission } from "@/lib/utils/internal-auth";
 import { formatCompactNumber } from "@/lib/utils/formatters";
@@ -32,6 +37,8 @@ export default async function InternalBeritaPage({ searchParams }: PageProps) {
       : "semua";
 
   const session = await requireInternalSession("berita");
+  ensureLocalDataSyncedToCkan();
+
   let rawNews = [] as Awaited<ReturnType<typeof getNews>>;
   let loadError: string | null = null;
   try {
@@ -39,14 +46,23 @@ export default async function InternalBeritaPage({ searchParams }: PageProps) {
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Unknown error";
     console.error(`[internal/berita] gagal memuat daftar berita dari CKAN: ${reason}`);
-    loadError = "Data berita dari CKAN sedang tidak tersedia. Menampilkan data kosong sementara.";
+    loadError =
+      "Backend CKAN sedang tidak aktif. Menampilkan data berita lokal yang akan otomatis tersinkron ke CKAN saat server CKAN aktif.";
   }
 
-  const allNews = rawNews.map(mapPortalDatasetToPublication);
+  const allNews = await getMergedInternalPublicationsForType(
+    "news",
+    rawNews.map(mapPortalDatasetToPublication),
+  );
   const allFiltered =
     hasPermission(session, "content.view_all")
       ? allNews
-      : allNews.filter((pub) => pub.organizationId === session.organizationId || pub.createdByUserId === session.username);
+      : allNews.filter(
+          (pub) =>
+            isSameOrgId(pub.organizationId, session.organizationId) ||
+            pub.createdByUserId === session.username ||
+            pub.createdByUserId === session.userId,
+        );
 
   const tabCounts = countByTab(allFiltered);
   const publications = filterByTab(allFiltered, activeTab);

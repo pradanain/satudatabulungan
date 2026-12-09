@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
+import { verifyActiveInternalSession } from "@/lib/services/internal-store";
 import type { InternalNavKey, InternalSession } from "@/lib/types/internal";
 import {
   INTERNAL_SESSION_COOKIE,
@@ -14,7 +15,12 @@ import {
 
 export async function getOptionalInternalSession(): Promise<InternalSession | null> {
   const cookieStore = await cookies();
-  return decodeInternalSession(cookieStore.get(INTERNAL_SESSION_COOKIE)?.value);
+  const decoded = await decodeInternalSession(cookieStore.get(INTERNAL_SESSION_COOKIE)?.value);
+  if (!decoded) {
+    return null;
+  }
+
+  return verifyActiveInternalSession(decoded);
 }
 
 export async function requireInternalSession(navKey?: InternalNavKey): Promise<InternalSession> {
@@ -45,7 +51,12 @@ export async function getInternalSessionFromCookieHeader(cookieHeader: string | 
     return null;
   }
 
-  return decodeInternalSession(entry.slice(INTERNAL_SESSION_COOKIE.length + 1));
+  const decoded = await decodeInternalSession(entry.slice(INTERNAL_SESSION_COOKIE.length + 1));
+  if (!decoded) {
+    return null;
+  }
+
+  return verifyActiveInternalSession(decoded);
 }
 
 function shouldUseSecureInternalCookie(requestOrUrl?: Request | string | URL): boolean {

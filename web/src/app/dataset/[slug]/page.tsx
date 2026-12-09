@@ -14,7 +14,7 @@ import { getPublicDatasetBySlug, getPublicDatasets } from "@/lib/services/datase
 import type { Dataset } from "@/lib/types/dataset";
 import { getPrimaryDatasetDescription } from "@/lib/utils/dataset-description";
 import { formatIndonesianDate } from "@/lib/utils/formatters";
-import { buildPageMetadata } from "@/lib/utils/metadata";
+import { buildPageMetadata, getMetadataBase } from "@/lib/utils/metadata";
 
 type DatasetDetailPageProps = {
   params: Promise<{ slug: string }>;
@@ -33,7 +33,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: DatasetDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const dataset = await getPublicDatasetBySlug(slug);
+  const dataset = await getPublicDatasetBySlug(slug, { includePreview: false });
 
   if (!dataset) {
     return buildPageMetadata({
@@ -191,8 +191,39 @@ export default async function DatasetDetailPage({ params }: DatasetDetailPagePro
     { label: "Ukuran", value: ukuran || "Belum tersedia" },
   ];
 
+  const siteOrigin = getMetadataBase().origin;
+  const datasetJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: dataset.title,
+    description: definitionText,
+    url: `${siteOrigin}/dataset/${dataset.slug}`,
+    keywords: dataset.metadata.tags,
+    license: dataset.metadata.license,
+    dateModified: dataset.lastUpdated,
+    temporalCoverage: dataset.metadata.period || undefined,
+    spatialCoverage: dataset.metadata.coverage || "Kabupaten Bulungan",
+    creator: {
+      "@type": "Organization",
+      name: displayOrganization,
+    },
+    distribution: dataset.resources
+      .filter((resource) => resource.format !== "API" && resource.url)
+      .map((resource) => ({
+        "@type": "DataDownload",
+        encodingFormat: resource.format,
+        contentUrl: `${siteOrigin}/api/resources/download?url=${encodeURIComponent(resource.url)}&name=${encodeURIComponent(resource.name)}`,
+      })),
+  };
+
   return (
     <PortalPageShell activeMenu="dataset" mainClassName="gap-5">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(datasetJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <section>
         <Card className="overflow-hidden border-(--color-border) p-0">
           <div className="grid gap-4 bg-[linear-gradient(110deg,#ffffff_0%,#fffdfa_52%,#f3f6fb_100%)] p-5 sm:p-6 lg:grid-cols-[1.25fr_0.75fr]">
@@ -274,6 +305,7 @@ export default async function DatasetDetailPage({ params }: DatasetDetailPagePro
             {/* 2. Tabel, 3. Eksplorasi, 4. Peta — semua dinamis & sinkron */}
             <DatasetDetailClient
               preview={dataset.preview}
+              slug={dataset.slug}
               title={dataset.title}
               organization={dataset.organization}
               topic={dataset.topic}

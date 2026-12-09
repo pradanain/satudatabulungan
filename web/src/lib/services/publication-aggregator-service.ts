@@ -1,9 +1,12 @@
 import "server-only";
 
 import type { PublicationCatalogItem } from "@/app/publikasi/publikasi-content";
+import { isAutomatedTestSlug } from "@/lib/data/real-local-datasets";
 import { getBappedaDigitalPublications } from "@/lib/services/bappeda-publication-service";
+import { ensureLocalDataSyncedToCkan } from "@/lib/services/ckan-local-sync-service";
 import { getPublishedBooks, getPublishedInfographics, type PortalDataset } from "@/lib/services/ckan-portal-api";
 import { getInfografisApiPayload } from "@/lib/services/infografis-service";
+import { loadInternalPortalStore } from "@/lib/services/internal-store";
 import { normalizeOrganizationName } from "@/lib/utils/organization";
 import {
   DEFAULT_PUBLICATION_IMAGE_SRC,
@@ -81,8 +84,8 @@ function formatInfografisTitle(title: string): string {
 }
 
 function mapCkanBookToItem(dataset: PortalDataset): PublicationCatalogItem {
-  const fileUrl = dataset.extras.file_url || "";
-  const imageUrl = dataset.extras.image_url || "";
+  const fileUrl = dataset.extras.file_url || dataset.extras.source_url || "";
+  const imageUrl = dataset.extras.image_url || dataset.extras.thumbnail_url || "";
   const description = dataset.extras.description || dataset.description || "";
   const publishedAt = dataset.extras.published_at || dataset.metadataModified;
 
@@ -106,7 +109,33 @@ function mapCkanBookToItem(dataset: PortalDataset): PublicationCatalogItem {
 }
 
 export async function getCombinedBukuDigitalPublications(): Promise<PublicationCatalogItem[]> {
-  const bappedaItems = await getBappedaDigitalPublications().catch(() => []);
+  ensureLocalDataSyncedToCkan();
+  const [bappedaItems, store] = await Promise.all([
+    getBappedaDigitalPublications().catch(() => []),
+    loadInternalPortalStore().catch(() => null),
+  ]);
+
+  const fromStore: PublicationCatalogItem[] = (store?.publications ?? [])
+    .filter(
+      (item) =>
+        item.type === "digital_publication" &&
+        item.status === "Published" &&
+        !isAutomatedTestSlug(item.slug) &&
+        !isAutomatedTestSlug(item.title),
+    )
+    .map((item) => ({
+      id: `local-store-book-${item.id}`,
+      title: item.title,
+      summary: item.description || "Publikasi Digital Satu Data Bulungan",
+      organization: normalizeOrganizationName(item.organizationName || BAPPEDA_ORGANIZATION_NAME),
+      lastUpdated: (item.publishedAt || item.updatedAt).slice(0, 10),
+      href: item.fileUrl || "#",
+      hrefLabel: "Lihat Dokumen",
+      downloadHref: item.fileUrl || "#",
+      downloadLabel: "Unduh Dokumen",
+      openInNewTab: true,
+      imageSrc: item.imageUrl || undefined,
+    }));
 
   const fromBappeda: PublicationCatalogItem[] = bappedaItems.map((item) => ({
     id: `bappeda-${item.id}`,
@@ -129,16 +158,19 @@ export async function getCombinedBukuDigitalPublications(): Promise<PublicationC
   let fromCkan: PublicationCatalogItem[] = [];
   try {
     const ckanBooks = await getPublishedBooks();
-    fromCkan = ckanBooks.map(mapCkanBookToItem);
+    fromCkan = ckanBooks
+      .filter((b) => !isAutomatedTestSlug(b.slug) && !isAutomatedTestSlug(b.title))
+      .map(mapCkanBookToItem);
   } catch {
     // Ignore CKAN errors
   }
 
-  return dedupeByTitle([...fromBappeda, ...fromCkan]);
+  return dedupeByTitle([...fromCkan, ...fromStore, ...fromBappeda]);
 }
 
 
 export async function getCombinedInfografisPublications(): Promise<PublicationCatalogItem[]> {
+  ensureLocalDataSyncedToCkan();
   const liveInfografis = await getInfografisApiPayload({
     page: 1,
     limit: 500,
@@ -177,12 +209,18 @@ export async function getCombinedInfografisPublications(): Promise<PublicationCa
   let fromCkan: PublicationCatalogItem[] = [];
   try {
     const ckanInfographics = await getPublishedInfographics();
-    fromCkan = ckanInfographics.map((dataset) => {
-      const imageUrl = dataset.extras.image_url || "";
-      const fileUrl = dataset.extras.file_url || "";
-      const description = dataset.extras.description || dataset.description || "";
-      const publishedAt = dataset.extras.published_at || dataset.metadataModified;
-      const formattedTitle = formatInfografisTitle(dataset.title);
+    fromCkan = ckanInfographics
+      .filter((d) => !isAutomatedTestSlug(d.slug) && !isAutomatedTestSlug(d.title))
+      .map((dataset) => {
+        const imageUrl = dataset.extras.image_url || dataset.extras.thumbnail_url || dataset.extras.thumbnail || "";
+        const fileUrl = dataset.extras.file_url || dataset.extras.post_url || dataset.extras.source_url || "";
+        const description = dataset.extras.description || dataset.description || "";
+        const publishedAt =
+          dataset.extras.published_at ||
+          dataset.extras.published_date ||
+          dataset.extras.published_date_text ||
+          dataset.metadataModified;
+        const formattedTitle = formatInfografisTitle(dataset.title);
 
       // Pick image from resources if no image_url extra
       let imageSrc = imageUrl;

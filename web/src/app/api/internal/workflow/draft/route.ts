@@ -4,7 +4,7 @@ import type { DatasetFormat, DatasetFrequency, DatasetPreview, DatasetResource }
 import { inferInternalApiErrorStatus } from "@/lib/utils/internal-api-response";
 import { sanitizeStoredText } from "@/lib/utils/input-sanitizer";
 import { getInternalSessionFromCookieHeader } from "@/lib/utils/internal-auth-server";
-import { validateResourceUrl } from "@/lib/utils/resource-url";
+import { sanitizeDatasetResourcesAndPreview, validateResourceUrl } from "@/lib/utils/resource-url";
 
 type DraftPayload = {
   title?: string;
@@ -101,6 +101,8 @@ export async function POST(request: Request) {
       throw new Error("Field 'resourceFormat' tidak valid.");
     }
 
+    const sanitizedAssets = sanitizeDatasetResourcesAndPreview(payload.resources, payload.preview);
+
     const result = await createWorkflowDraft(
       {
         title,
@@ -118,8 +120,8 @@ export async function POST(request: Request) {
         resourceName,
         resourceFormat: resourceFormatRaw as DatasetFormat,
         resourceUrl,
-        preview: payload.preview,
-        resources: payload.resources,
+        preview: sanitizedAssets.preview,
+        resources: sanitizedAssets.resources,
         tags,
       },
       actor,

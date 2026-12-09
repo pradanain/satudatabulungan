@@ -7,6 +7,7 @@ const validationPatterns = [
   "protokol",
   "harus berupa url",
   "hostname",
+  "maksimum",
 ];
 const forbiddenPatterns = ["tidak memiliki akses", "tidak memiliki izin", "hanya walidata", "hanya boleh"];
 const notFoundPatterns = ["tidak ditemukan"];

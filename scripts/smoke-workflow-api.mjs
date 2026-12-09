@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const webDir = resolve(rootDir, "web");
 const ckanBaseUrl = process.env.CKAN_BASE_URL ?? "http://localhost:5000";
-const internalAuthUser = process.env.SMOKE_INTERNAL_USERNAME ?? "walidata.dkip";
+const internalAuthUser = process.env.SMOKE_INTERNAL_USERNAME ?? "dkip";
 const internalAuthPassword = process.env.INTERNAL_BOOTSTRAP_PASSWORD ?? "bulunganbisa";
 const testPort = Number(process.env.SMOKE_WORKFLOW_API_PORT ?? 3325);
 const testSlug = process.env.SMOKE_WORKFLOW_API_SLUG ?? `smoke-workflow-api-${Date.now()}`;
@@ -90,6 +90,7 @@ async function run() {
     DATA_SOURCE_MODE: "ckan",
     CKAN_BASE_URL: ckanBaseUrl,
     INTERNAL_BOOTSTRAP_PASSWORD: internalAuthPassword,
+    LOCAL_STORE_DIR: process.env.LOCAL_STORE_DIR ?? resolve(rootDir, ".local", "smoke-workflow-api"),
   };
 
   const child = spawnNpm(
@@ -112,8 +113,32 @@ async function run() {
     if (!loginRes.ok) {
       throw new Error(`Login failed: ${loginRes.status}`);
     }
+    const loginJson = await loginRes.json();
     const setCookie = loginRes.headers.get("set-cookie");
-    const authCookie = setCookie ? setCookie.split(";")[0] : "";
+    let authCookie = setCookie ? setCookie.split(";")[0] : "";
+
+    if (loginJson?.result?.mustChangePassword) {
+      const nextPassword = `${internalAuthPassword}-rotated`;
+      const rotateRes = await fetch(`${baseUrl}/api/internal/profile/password`, {
+        method: "POST",
+        headers: {
+          Cookie: authCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          currentPassword: internalAuthPassword,
+          nextPassword,
+          confirmPassword: nextPassword,
+        }),
+      });
+      if (!rotateRes.ok) {
+        throw new Error(`Password rotation failed: ${rotateRes.status}`);
+      }
+      const rotateCookie = rotateRes.headers.get("set-cookie");
+      if (rotateCookie) {
+        authCookie = rotateCookie.split(";")[0];
+      }
+    }
 
     const unauthorized = await fetchWithTimeout(`${baseUrl}/api/internal/workflow/transition`, 10000, {
       "Content-Type": "application/json",

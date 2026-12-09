@@ -611,6 +611,7 @@ export async function login(username: string, password: string): Promise<Interna
     role: account.role,
     organizationId: account.organizationId,
     organizationName: account.organizationName,
+    authSource: "ckan",
   };
 }
 
@@ -688,8 +689,9 @@ async function upsertDataset(payload: UploadPayload, contentType: PortalContentT
   form.set("name", slug);
   form.set("title", payload.title);
   form.set("notes", payload.notes);
+  const isPrivate = (payload.extras?.status ?? "Draft").trim().toLowerCase() !== "published";
   form.set("owner_org", payload.ownerOrgId);
-  form.set("private", "false");
+  form.set("private", isPrivate ? "true" : "false");
   form.set("tags", JSON.stringify(payload.tags.map((tag) => ({ name: tag }))));
   form.set("extras", JSON.stringify(extrasArray));
 
@@ -978,9 +980,19 @@ export function mapPortalDatasetToPublication(dataset: PortalDataset): InternalP
   if (dataset.contentType === "infografis") {
     type = "infographic";
   } else if (dataset.contentType === "publikasi") {
-    type = "digital_publication";
+    const subtype = (dataset.extras.publication_subtype || "").trim();
+    if (subtype === "regulation" || subtype === "technical_guide") {
+      type = subtype;
+    } else {
+      type = "digital_publication";
+    }
   }
-  
+
+  const publishedAt =
+    dataset.extras.published_at ||
+    dataset.extras.published_date ||
+    dataset.metadataModified;
+
   return {
     id: dataset.id,
     title: dataset.title,
@@ -988,14 +1000,19 @@ export function mapPortalDatasetToPublication(dataset: PortalDataset): InternalP
     type,
     description: dataset.extras.description || dataset.description || "",
     content: dataset.description,
-    fileUrl: dataset.extras.file_url || dataset.resources[0]?.url,
-    imageUrl: dataset.extras.image_url,
+    fileUrl:
+      dataset.extras.file_url ||
+      dataset.extras.post_url ||
+      dataset.extras.source_url ||
+      dataset.resources[0]?.url,
+    imageUrl: dataset.extras.image_url || dataset.extras.thumbnail_url || dataset.extras.thumbnail,
     organizationId: dataset.organizationId,
     organizationName: dataset.organizationName,
     status: normalizeDatasetStatus(dataset.status) as DatasetStatus,
     visibility: "public",
-    publishedAt: dataset.extras.published_at || dataset.metadataModified,
+    publishedAt,
     year: dataset.extras.tahun_data || String(dataset.year),
+    regulationNumber: dataset.extras.regulation_number || undefined,
     createdByUserId: dataset.extras.uploaded_by || "system",
     updatedByUserId: dataset.extras.uploaded_by || "system",
     createdAt: dataset.extras.created_at || dataset.metadataModified,

@@ -4,7 +4,10 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 const baseUrl = process.env.CKAN_BASE_URL || "http://localhost:5000";
-const apiKey = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJqdGkiOiIzb3NvQm9YNGtpUVkwSEx5YmMxNEpidHNJazBTcHFURGNQWUNKSXF3UnI4IiwiaWF0IjoxNzc5MDMxMDIzfQ._xDlNs-2-GlAUa--tliDL8_FqCu6ZYXlYWro8GlciuU";
+const apiKey = process.env.CKAN_API_KEY?.trim() || "";
+if (!apiKey) {
+  throw new Error("CKAN_API_KEY wajib diset di environment.");
+}
 
 async function action(name, payload = {}) {
   const tmpFile = join(tmpdir(), `ckan-payload-${Math.random().toString(36).slice(2)}.json`);

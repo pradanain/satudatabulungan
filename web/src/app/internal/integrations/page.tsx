@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, Globe, Lock, Server } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Globe, Lock, Server } from "lucide-react";
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CkanSyncPanel } from "@/app/internal/integrations/ckan-sync-panel";
+import { getCkanLocalSyncDashboardSummary } from "@/lib/services/ckan-local-sync-service";
 import { getActiveConfig } from "@/lib/services/dataset-service";
+import { hasPermission } from "@/lib/utils/internal-auth";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 
 export const dynamic = "force-dynamic";
@@ -75,36 +78,65 @@ const apiEndpoints = [
     visibility: "Internal" as const,
     status: "Aktif" as const,
   },
+  {
+    id: "internal-sync-ckan",
+    name: "CKAN Local Sync API",
+    description: "Sinkronisasi idempoten seluruh data lokal (OPD, Dataset, Berita, Infografis, Buku Digital) ke CKAN.",
+    endpoint: "/api/internal/integrations/sync-ckan",
+    method: "POST",
+    visibility: "Internal" as const,
+    status: "Aktif" as const,
+  },
 ];
 
 export default async function InternalIntegrationsPage() {
   const session = await requireInternalSession("integrations");
   const config = getActiveConfig();
+  const syncSummary = await getCkanLocalSyncDashboardSummary();
+  const canManageIntegrations = hasPermission(session, "portal.manage_integrations");
 
   return (
     <InternalShell session={session} activeKey="integrations">
       <InternalPageHeader
         title="Integrasi & API"
-        description="Kelola endpoint API publik dan internal, serta status koneksi backend CKAN."
+        description="Kelola endpoint API publik dan internal, status nyata koneksi CKAN, serta sinkronisasi data lokal."
       />
 
       {/* Connection Status */}
       <section className="grid gap-4 md:grid-cols-2">
         <Card className="p-5 shadow-sm border-[var(--color-border)]">
           <div className="flex items-center gap-3 mb-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <div
+              className={`flex size-10 items-center justify-center rounded-xl ${
+                syncSummary.connection.reachable
+                  ? "bg-emerald-50 text-emerald-600"
+                  : "bg-amber-50 text-amber-600"
+              }`}
+            >
               <Server className="size-5" />
             </div>
             <div>
               <p className="font-bold text-[var(--color-text)]">Backend CKAN</p>
-              <p className="text-xs text-[var(--color-muted)]">Sumber data utama portal</p>
+              <p className="text-xs text-[var(--color-muted)]">
+                {syncSummary.connection.reachable
+                  ? `CKAN ${syncSummary.connection.ckanVersion ? `v${syncSummary.connection.ckanVersion}` : "Aktif"}`
+                  : "Tidak aktif — portal menggunakan fallback data lokal"}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 mt-2">
-            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
-              <CheckCircle2 className="size-3 mr-1" /> Terhubung
-            </Badge>
-            <span className="text-xs text-[var(--color-muted)] truncate">{config.ckanBaseUrl}</span>
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            {syncSummary.connection.reachable ? (
+              <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                <CheckCircle2 className="size-3 mr-1" /> Terhubung
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
+                <AlertTriangle className="size-3 mr-1" /> Tidak Terhubung (Fallback Lokal)
+              </Badge>
+            )}
+            <span className="text-xs text-[var(--color-muted)] truncate">
+              {syncSummary.connection.baseUrl || config.ckanBaseUrl}
+            </span>
           </div>
         </Card>
 
@@ -130,6 +162,14 @@ export default async function InternalIntegrationsPage() {
           </div>
         </Card>
       </section>
+
+      {canManageIntegrations ? (
+        <CkanSyncPanel
+          initialConnection={syncSummary.connection}
+          initialInventory={syncSummary.localInventory}
+          initialLastReport={syncSummary.lastReport}
+        />
+      ) : null}
 
       {/* API Endpoints */}
       <Card className="flex flex-col shadow-sm border-[var(--color-border)] overflow-hidden">

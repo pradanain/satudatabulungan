@@ -1,7 +1,9 @@
+import { cache } from "react";
 import { CkanDatasetAdapter } from "@/lib/adapters/ckan-dataset-adapter";
 import type { DatasetAdapter } from "@/lib/adapters/dataset-adapter";
 import { MockDatasetAdapter } from "@/lib/adapters/mock-dataset-adapter";
 import { getRuntimeConfig } from "@/lib/config";
+import { ensureLocalDataSyncedToCkan } from "@/lib/services/ckan-local-sync-service";
 import {
   getDatasetOrganizationOptions,
   getDatasetTopicOptions,
@@ -159,6 +161,7 @@ export function normalizePositiveInteger(
 }
 
 export async function getDatasets(filters?: DatasetFilters): Promise<Dataset[]> {
+  ensureLocalDataSyncedToCkan();
   const adapter = getAdapter();
   let datasets: Dataset[] = [];
 
@@ -190,9 +193,12 @@ export async function getDatasets(filters?: DatasetFilters): Promise<Dataset[]> 
   return datasets.map(normalizeDatasetOrganization);
 }
 
-export async function getDatasetBySlug(slug: string): Promise<Dataset | null> {
+export async function getDatasetBySlug(
+  slug: string,
+  options?: { includePreview?: boolean },
+): Promise<Dataset | null> {
   const adapter = getAdapter();
-  let dataset = await adapter.getDatasetBySlug(slug).catch((err) => {
+  let dataset = await adapter.getDatasetBySlug(slug, options).catch((err) => {
     if (canUseLocalDatasetFallback()) {
       logLocalDatasetFallback(`Detail dataset "${slug}"`, err);
       return null;
@@ -208,7 +214,7 @@ export async function getDatasetBySlug(slug: string): Promise<Dataset | null> {
   if (!dataset && config.dataSourceMode === "ckan") {
     try {
       const mockAdapter = new MockDatasetAdapter();
-      dataset = await mockAdapter.getDatasetBySlug(slug);
+      dataset = await mockAdapter.getDatasetBySlug(slug, options);
     } catch (err) {
       console.warn(`[dataset-service] Gagal memuat fallback data lokal untuk slug: ${slug}`, err);
     }
@@ -222,13 +228,29 @@ export async function getPublicDatasets(filters?: DatasetFilters): Promise<Datas
   return toPublishedOnly(datasets);
 }
 
-export async function getPublicDatasetBySlug(slug: string): Promise<Dataset | null> {
-  const dataset = await getDatasetBySlug(slug);
+const getCachedFullPublicDatasetBySlug = cache(async (slug: string): Promise<Dataset | null> => {
+  const dataset = await getDatasetBySlug(slug, { includePreview: true });
   if (!dataset || dataset.status !== "Published") {
     return null;
   }
 
   return dataset;
+});
+
+export async function getPublicDatasetBySlug(
+  slug: string,
+  options?: { includePreview?: boolean },
+): Promise<Dataset | null> {
+  if (options?.includePreview === false) {
+    const dataset = await getDatasetBySlug(slug, { includePreview: false });
+    if (!dataset || dataset.status !== "Published") {
+      return null;
+    }
+
+    return dataset;
+  }
+
+  return getCachedFullPublicDatasetBySlug(slug);
 }
 
 export async function getDatasetFilterOptions(): Promise<DatasetFilterOptions> {

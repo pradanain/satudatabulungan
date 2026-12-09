@@ -17,7 +17,8 @@ export class MockDatasetAdapter implements DatasetAdapter {
     return listPublicDatasets(filters);
   }
 
-  async getDatasetBySlug(slug: string): Promise<Dataset | null> {
+  async getDatasetBySlug(slug: string, options?: { includePreview?: boolean }): Promise<Dataset | null> {
+    void options;
     return getPublicDatasetBySlug(slug);
   }
 

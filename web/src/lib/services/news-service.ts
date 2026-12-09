@@ -7,7 +7,10 @@ import {
   getNews,
   type PortalDataset,
 } from "@/lib/services/ckan-portal-api";
-import { ensureLegacyNewsMigration } from "@/lib/services/migrate-legacy-news";
+import {
+  ensureLocalDataSyncedToCkan,
+  loadLocalNewsPublications,
+} from "@/lib/services/ckan-local-sync-service";
 
 export interface PortalNewsItem {
   title: string;
@@ -129,26 +132,56 @@ function mapCkanToNewsItem(dataset: PortalDataset): PortalNewsItem {
   };
 }
 
+function normalizeNewsTitleKey(title: string): string {
+  return normalizeLegacyText(title).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function mergeNewsItems(primary: PortalNewsItem[], fallback: PortalNewsItem[]): PortalNewsItem[] {
+  const seenTitles = new Set<string>();
+  const seenHrefs = new Set<string>();
+  const merged: PortalNewsItem[] = [];
+
+  for (const item of [...primary, ...fallback]) {
+    const titleKey = normalizeNewsTitleKey(item.title);
+    const hrefKey = item.href.trim().toLowerCase().replace(/\/+$/, "");
+    if (!titleKey || seenTitles.has(titleKey) || (hrefKey && seenHrefs.has(hrefKey))) {
+      continue;
+    }
+    seenTitles.add(titleKey);
+    if (hrefKey) {
+      seenHrefs.add(hrefKey);
+    }
+    merged.push(item);
+  }
+
+  return merged.sort((left, right) => right.date.localeCompare(left.date));
+}
+
 export async function loadKabarDataItems(limit = Number.MAX_SAFE_INTEGER): Promise<PortalNewsItem[]> {
-  // Trigger migrasi berita lama (non-blocking, sekali saja)
-  ensureLegacyNewsMigration();
+  // Trigger sinkronisasi seluruh data lokal ke CKAN di background ketika CKAN aktif
+  ensureLocalDataSyncedToCkan();
+
+  const localPubs = await loadLocalNewsPublications().catch(() => []);
+  const localItems: PortalNewsItem[] =
+    localPubs.length > 0
+      ? localPubs.map((item) => ({
+          title: item.title,
+          description: item.description,
+          date: (item.publishedAt ?? "2024-01-01").slice(0, 10),
+          organization: item.organizationName,
+          href: item.sourceUrl || `/publikasi-berita/${item.slug}`,
+          topicLabel: inferNewsTopicLabel(`${item.title} ${item.description}`),
+          imageSrc: item.imageUrl || "/assets/brand/logos/lambang-bulungan.png",
+        }))
+      : await loadLegacyNewsItemsFromPublic();
 
   try {
     const publishedNews = await getPublishedNews();
-
-    const newsItems = publishedNews.map(mapCkanToNewsItem);
-
-    return newsItems
-      .sort((left, right) => right.date.localeCompare(left.date))
-      .slice(0, limit);
+    const ckanItems = publishedNews.map(mapCkanToNewsItem);
+    return mergeNewsItems(ckanItems, localItems).slice(0, limit);
   } catch (error) {
-    console.error("[news-service] Gagal memuat berita dari CKAN:", error);
-    const fallbackItems = await loadLegacyNewsItemsFromPublic(limit);
-    if (fallbackItems.length > 0) {
-      console.info(`[news-service] fallback public/berita aktif: ${fallbackItems.length} item.`);
-      return fallbackItems;
-    }
-    return [];
+    console.error("[news-service] Gagal memuat berita dari CKAN, memakai data lokal:", error);
+    return localItems.slice(0, limit);
   }
 }
 
@@ -156,11 +189,13 @@ export async function loadKabarDataItems(limit = Number.MAX_SAFE_INTEGER): Promi
  * Load all news items (including non-published) for internal dashboard.
  */
 export async function loadAllNewsItems(): Promise<PortalNewsItem[]> {
+  ensureLocalDataSyncedToCkan();
+  const fallback = await loadLegacyNewsItemsFromPublic();
   try {
     const allNews = await getNews();
-    return allNews.map(mapCkanToNewsItem);
+    return mergeNewsItems(allNews.map(mapCkanToNewsItem), fallback);
   } catch (error) {
     console.error("[news-service] Gagal memuat semua berita dari CKAN:", error);
-    return loadLegacyNewsItemsFromPublic();
+    return fallback;
   }
 }

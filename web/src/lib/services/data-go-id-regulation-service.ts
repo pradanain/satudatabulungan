@@ -1,12 +1,13 @@
 import { URL } from "node:url";
 
 const DATA_GO_ID_REGULATION_BASE_URL = "https://data.go.id/regulation";
-const DEFAULT_TIMEOUT_MS = 20_000;
-const DEFAULT_RETRY_COUNT = 2;
+const DEFAULT_TIMEOUT_MS = 8_000;
+const DEFAULT_RETRY_COUNT = 1;
 const DEFAULT_BACKOFF_MS = 500;
 const DEFAULT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_PAGE_SIZE = 20;
 const DEFAULT_MAX_ITEMS = 24;
+const DEFAULT_MAX_PAGES = 4;
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
 
 interface DataGoIdRegulationRecord {
@@ -42,6 +43,7 @@ type CacheEntry = {
 };
 
 const cacheStore = new Map<string, CacheEntry>();
+const inFlightStore = new Map<string, Promise<NationalRegulationItem[]>>();
 
 const LOCAL_SCOPE_PATTERNS: RegExp[] = [
   /\b(peraturan|keputusan)\s+(gubernur|bupati|wali\s*kota|walikota)\b/i,
@@ -93,6 +95,10 @@ function getCacheTtlMs(): number {
 
 function getPageSize(): number {
   return parseIntWithFallback(process.env.DATA_GO_ID_REGULATION_PAGE_SIZE, DEFAULT_PAGE_SIZE);
+}
+
+function getMaxPages(): number {
+  return parseIntWithFallback(process.env.DATA_GO_ID_REGULATION_MAX_PAGES, DEFAULT_MAX_PAGES);
 }
 
 function getMaxItems(limit: number | undefined): number {
@@ -245,12 +251,14 @@ function toNationalRegulationItem(record: DataGoIdRegulationRecord): NationalReg
 
 async function fetchAllRegulationRecords(): Promise<DataGoIdRegulationRecord[]> {
   const size = getPageSize();
+  const maxPages = getMaxPages();
   const firstHtml = await fetchTextWithRetry(buildRegulationPageUrl(1, size));
   const firstPage = parseEmbeddedResponse(firstHtml);
 
   const allRecords = [...firstPage.records];
+  const lastPageToFetch = Math.min(firstPage.totalPages, maxPages);
 
-  for (let page = 2; page <= firstPage.totalPages; page += 1) {
+  for (let page = 2; page <= lastPageToFetch; page += 1) {
     const pageHtml = await fetchTextWithRetry(buildRegulationPageUrl(page, size));
     const parsedPage = parseEmbeddedResponse(pageHtml);
     allRecords.push(...parsedPage.records);
@@ -269,17 +277,36 @@ export async function getDataGoIdNationalRegulations(limit?: number): Promise<Na
     return cached.items;
   }
 
-  const records = await fetchAllRegulationRecords();
-  const items = records
-    .filter((record) => isNationalScaleRegulation(record))
-    .map((record) => toNationalRegulationItem(record))
-    .sort((left, right) => right.publishedDate.localeCompare(left.publishedDate))
-    .slice(0, maxItems);
+  const existingInFlight = inFlightStore.get(cacheKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
 
-  cacheStore.set(cacheKey, {
-    items,
-    cachedAt: Date.now(),
-  });
+  const loadPromise = (async () => {
+    try {
+      const records = await fetchAllRegulationRecords();
+      const items = records
+        .filter((record) => isNationalScaleRegulation(record))
+        .map((record) => toNationalRegulationItem(record))
+        .sort((left, right) => right.publishedDate.localeCompare(left.publishedDate))
+        .slice(0, maxItems);
 
-  return items;
+      cacheStore.set(cacheKey, {
+        items,
+        cachedAt: Date.now(),
+      });
+
+      return items;
+    } catch (error) {
+      if (cached) {
+        return cached.items;
+      }
+      throw error;
+    } finally {
+      inFlightStore.delete(cacheKey);
+    }
+  })();
+
+  inFlightStore.set(cacheKey, loadPromise);
+  return loadPromise;
 }

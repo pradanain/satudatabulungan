@@ -10,6 +10,7 @@ import { InternalStatusBadge } from "@/components/internal/internal-status-badge
 import { formatIndonesianDate } from "@/lib/utils/formatters";
 import { cn } from "@/lib/utils/cn";
 import type { InternalAuditLog, InternalDataset, DatasetNote } from "@/lib/types/internal";
+import type { PublicDataRequestRecord, PublicDataRequestStatus } from "@/lib/services/data-request-service";
 
 type NoteWithDataset = DatasetNote & { datasetTitle: string; datasetSlug: string };
 type IssueDataset = InternalDataset & { masalah: string; severity: "Critical" | "High" | "Medium" | "Low" };
@@ -19,26 +20,74 @@ type MonitoringTabsProps = {
   auditLogs: InternalAuditLog[];
   unresolvedNotes: NoteWithDataset[];
   totalDatasets: number;
+  dataRequests?: PublicDataRequestRecord[];
+  canManageDataRequests?: boolean;
+  initialTab?: string;
 };
 
-const TABS = [
+const BASE_TABS = [
   { id: "ringkasan", label: "Ringkasan" },
   { id: "monitoring", label: "Tabel Monitoring" },
   { id: "log", label: "Log Aktivitas" },
   { id: "catatan", label: "Catatan" },
 ] as const;
 
-export function MonitoringTabs({ issueDatasets, auditLogs, unresolvedNotes, totalDatasets }: MonitoringTabsProps) {
-  const [activeTab, setActiveTab] = useState<string>("ringkasan");
+export function MonitoringTabs({
+  issueDatasets,
+  auditLogs,
+  unresolvedNotes,
+  totalDatasets,
+  dataRequests = [],
+  canManageDataRequests = false,
+  initialTab,
+}: MonitoringTabsProps) {
+  const tabs = canManageDataRequests
+    ? [...BASE_TABS, { id: "permintaan", label: "Permintaan Data" } as const]
+    : BASE_TABS;
+  const resolvedInitialTab = tabs.some((tab) => tab.id === initialTab) ? initialTab! : "ringkasan";
+  const [activeTab, setActiveTab] = useState<string>(resolvedInitialTab);
   const [showAllLogs, setShowAllLogs] = useState(false);
+  const [requestsState, setRequestsState] = useState<PublicDataRequestRecord[]>(dataRequests);
+  const [updatingTicketId, setUpdatingTicketId] = useState<string | null>(null);
+  const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
 
   const visibleLogs = showAllLogs ? auditLogs : auditLogs.slice(0, 8);
+  const newRequestsCount = requestsState.filter((item) => item.status === "Baru").length;
+
+  async function handleStatusUpdate(ticketId: string, status: PublicDataRequestStatus) {
+    setUpdatingTicketId(ticketId);
+    setRequestFeedback(null);
+    try {
+      const response = await fetch("/api/internal/data-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticketId, status }),
+      });
+      const json = (await response.json()) as {
+        success?: boolean;
+        result?: PublicDataRequestRecord;
+        error?: string;
+      };
+      if (!response.ok || !json.success || !json.result) {
+        throw new Error(json.error ?? "Gagal memperbarui status tiket.");
+      }
+
+      setRequestsState((prev) =>
+        prev.map((item) => (item.ticketId === ticketId ? json.result! : item)),
+      );
+      setRequestFeedback(`Tiket ${ticketId} diperbarui ke status "${status}".`);
+    } catch (error) {
+      setRequestFeedback(error instanceof Error ? error.message : "Gagal memperbarui status tiket.");
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  }
 
   return (
     <div className="grid gap-6">
       {/* Tab Bar */}
       <div className="flex border-b border-[var(--color-border)] overflow-x-auto hide-scrollbar">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
@@ -52,6 +101,9 @@ export function MonitoringTabs({ issueDatasets, auditLogs, unresolvedNotes, tota
             {tab.label}
             {tab.id === "catatan" && unresolvedNotes.length > 0 && (
               <Badge variant="secondary" className="ml-2 px-1.5 py-0 text-[10px]">{unresolvedNotes.length}</Badge>
+            )}
+            {tab.id === "permintaan" && newRequestsCount > 0 && (
+              <Badge variant="secondary" className="ml-2 px-1.5 py-0 text-[10px]">{newRequestsCount}</Badge>
             )}
           </button>
         ))}
@@ -278,6 +330,82 @@ export function MonitoringTabs({ issueDatasets, auditLogs, unresolvedNotes, tota
                       <Link href={`/internal/datasets/${note.datasetSlug}`} className="text-xs font-bold text-[var(--color-primary)] hover:underline">
                         {note.datasetTitle} →
                       </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Permintaan Data Publik */}
+      {activeTab === "permintaan" && canManageDataRequests && (
+        <Card className="flex flex-col shadow-sm border-[var(--color-border)] overflow-hidden">
+          <div className="p-5 space-y-4">
+            {requestFeedback && (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
+                {requestFeedback}
+              </div>
+            )}
+            {requestsState.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <Inbox className="size-10 text-slate-300" />
+                <p className="text-sm text-[var(--color-muted)]">Belum ada tiket permintaan data dari masyarakat.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {requestsState.map((req) => (
+                  <div key={req.ticketId} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="font-mono text-xs">{req.ticketId}</Badge>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[11px]",
+                            req.status === "Baru" && "border-blue-200 bg-blue-50 text-blue-700",
+                            req.status === "Diproses" && "border-amber-200 bg-amber-50 text-amber-700",
+                            req.status === "Selesai" && "border-emerald-200 bg-emerald-50 text-emerald-700",
+                            req.status === "Ditolak" && "border-red-200 bg-red-50 text-red-700",
+                          )}
+                        >
+                          {req.status}
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-[var(--color-muted)]">
+                        {formatIndonesianDate(req.createdAt)}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-[var(--color-text)]">
+                      {req.requesterName} — {req.requesterInstitution}
+                    </p>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      Kontak: {req.requesterEmail} · {req.requesterPhone} · Tujuan: {req.targetWalidataLabel}
+                    </p>
+                    <p className="text-sm text-[var(--color-text)] leading-relaxed">{req.requestedDataDescription}</p>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      Tujuan pemanfaatan: {req.usagePurpose} · Periode: {req.periodStart} s/d {req.periodYear} · Format: {req.preferredFormat}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
+                      <span className="text-[11px] text-[var(--color-muted)]">
+                        {req.handledBy ? `Terakhir ditangani oleh ${req.handledBy}` : "Menunggu tindak lanjut walidata"}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(["Diproses", "Selesai", "Ditolak"] as PublicDataRequestStatus[]).map((nextStatus) => (
+                          <Button
+                            key={nextStatus}
+                            type="button"
+                            size="sm"
+                            variant={req.status === nextStatus ? "default" : "outline"}
+                            disabled={updatingTicketId === req.ticketId || req.status === nextStatus}
+                            onClick={() => void handleStatusUpdate(req.ticketId, nextStatus)}
+                            className="h-7 px-2.5 text-xs"
+                          >
+                            {nextStatus}
+                          </Button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}

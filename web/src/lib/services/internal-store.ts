@@ -6,6 +6,7 @@ import { getRolePermissions, hasPermission, normalizeInternalRole } from "@/lib/
 import { dirname } from "node:path";
 import opdDirectory from "@/lib/data/opd-directory.json";
 import { matchesHomepageTopicFilter } from "@/lib/data/homepage-topics";
+import { buildRealLocalDatasets } from "@/lib/data/real-local-datasets";
 import type {
   Dataset,
   DatasetFilterOptions,
@@ -35,6 +36,7 @@ import type {
 import { canTransition, normalizeDatasetStatus, type WorkflowItem } from "@/lib/types/workflow";
 import { sanitizeStoredText } from "@/lib/utils/input-sanitizer";
 import { resolveLocalStorePath } from "@/lib/utils/local-store-path";
+import { syncInternalDatasetToCkan } from "@/lib/services/ckan-dataset-sync";
 
 const STORE_VERSION = 6;
 const defaultSort: DatasetSort = "terbaru";
@@ -42,7 +44,6 @@ const PASSWORD_HASH_PREFIX = "scrypt";
 
 type SeedAccountSpec = {
   username: string;
-  password: string;
   name: string;
   role: InternalRole;
   mustChangePassword: boolean;
@@ -53,10 +54,9 @@ type SeedAccountSpec = {
 };
 
 const SEED_ACCOUNT_SPECS: SeedAccountSpec[] = [
-  // Administrator Portal (tidak wajib ganti password)
+  // Administrator Portal
   {
     username: "admin",
-    password: "Bpskabbulungan6502!",
     name: "Administrator Portal",
     role: "admin",
     mustChangePassword: false,
@@ -66,54 +66,97 @@ const SEED_ACCOUNT_SPECS: SeedAccountSpec[] = [
     category: "Pengelola Sistem",
   },
   // DAFTAR USERNAME PERANGKAT DAERAH (1 - 39)
-  { username: "disdikbud", password: "disdikbud", name: "Dinas Pendidikan dan Kebudayaan", role: "produsen", mustChangePassword: true, orgId: "opd-dikbud", shortName: "Disdikbud", category: "Layanan Dasar" },
-  { username: "dinkes", password: "dinkes", name: "Dinas Kesehatan", role: "produsen", mustChangePassword: true, orgId: "opd-dinkes", shortName: "Dinkes", category: "Layanan Dasar" },
-  { username: "dpupr", password: "dpupr", name: "Dinas Pekerjaan Umum dan Penataan Ruang", role: "produsen", mustChangePassword: true, orgId: "opd-dpupr", shortName: "DPUPR", category: "Infrastruktur" },
-  { username: "dprkpp", password: "dprkpp", name: "Dinas Perumahan Rakyat, Kawasan Permukiman dan Pertanahan", role: "produsen", mustChangePassword: true, orgId: "opd-pupr", shortName: "DPRKPP", category: "Infrastruktur" },
-  { username: "satpolpppmk", password: "satpolpppmk", name: "Satuan Polisi Pamong Praja dan Pemadam Kebakaran", role: "produsen", mustChangePassword: true, orgId: "opd-satpolpppmk", shortName: "Satpol PP & PMK", category: "Ketertiban Umum" },
-  { username: "bpbd", password: "bpbd", name: "Badan Penanggulangan Bencana Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bpbd", shortName: "BPBD", category: "Ketertiban Umum" },
-  { username: "dinsos", password: "dinsos", name: "Dinas Sosial", role: "produsen", mustChangePassword: true, orgId: "opd-dinsos", shortName: "Dinsos", category: "Layanan Dasar" },
-  { username: "dp3ap2kb", password: "dp3ap2kb", name: "Dinas Pemberdayaan Perempuan dan Perlindungan Anak serta Pengendalian Penduduk dan Keluarga Berencana", role: "produsen", mustChangePassword: true, orgId: "opd-dp3ap2kb", shortName: "DP3AP2KB", category: "Layanan Dasar" },
-  { username: "ketpang", password: "ketpang", name: "Dinas Ketahanan Pangan", role: "produsen", mustChangePassword: true, orgId: "opd-ketpang", shortName: "Dinas Ketahanan Pangan", category: "Perekonomian" },
-  { username: "dlh", password: "dlh", name: "Dinas Lingkungan Hidup", role: "produsen", mustChangePassword: true, orgId: "opd-dlh", shortName: "DLH", category: "Infrastruktur" },
-  { username: "disdukcapil", password: "disdukcapil", name: "Dinas Kependudukan dan Pencatatan Sipil", role: "produsen", mustChangePassword: true, orgId: "opd-disdukcapil", shortName: "Disdukcapil", category: "Layanan Dasar" },
-  { username: "dpmd", password: "dpmd", name: "Dinas Pemberdayaan Masyarakat dan Desa", role: "produsen", mustChangePassword: true, orgId: "opd-dpmd", shortName: "DPMD", category: "Pemerintahan" },
-  { username: "dishub", password: "dishub", name: "Dinas Perhubungan", role: "produsen", mustChangePassword: true, orgId: "opd-dishub", shortName: "Dishub", category: "Infrastruktur" },
-  { username: "dkip", password: "dkip", name: "Dinas Komunikasi, Informatika dan Persandian", role: "walidata", mustChangePassword: true, orgId: "opd-dkip", shortName: "DKIP", category: "Layanan Teknis" },
-  { username: "dkukmpp", password: "dkukmpp", name: "Dinas Koperasi Usaha Kecil dan Menengah, Perindustrian dan Perdagangan", role: "produsen", mustChangePassword: true, orgId: "opd-koperasi", shortName: "DKUKMPP", category: "Perekonomian" },
-  { username: "dpmptsp", password: "dpmptsp", name: "Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu", role: "produsen", mustChangePassword: true, orgId: "opd-dpmptsp", shortName: "DPMPTSP", category: "Perekonomian" },
-  { username: "dkop", password: "dkop", name: "Dinas Kepemudaan, Olahraga dan Pariwisata", role: "produsen", mustChangePassword: true, orgId: "opd-dkop", shortName: "DKOP", category: "Perekonomian" },
-  { username: "dpk", password: "dpk", name: "Dinas Perpustakaan dan Kearsipan", role: "produsen", mustChangePassword: true, orgId: "opd-dpk", shortName: "DPK", category: "Layanan Teknis" },
-  { username: "diskan", password: "diskan", name: "Dinas Perikanan", role: "produsen", mustChangePassword: true, orgId: "opd-diskan", shortName: "Dinas Perikanan", category: "Perekonomian" },
-  { username: "distan", password: "distan", name: "Dinas Pertanian", role: "produsen", mustChangePassword: true, orgId: "opd-pertanian", shortName: "Dinas Pertanian", category: "Perekonomian" },
-  { username: "disnakertrans", password: "disnakertrans", name: "Dinas Transmigrasi dan Tenaga Kerja", role: "produsen", mustChangePassword: true, orgId: "opd-disnakertrans", shortName: "Disnakertrans", category: "Perekonomian" },
-  { username: "setda", password: "setda", name: "Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-setda", shortName: "Setda", category: "Pemerintahan" },
-  { username: "setwan", password: "setwan", name: "Sekretariat DPRD", role: "produsen", mustChangePassword: true, orgId: "opd-setwan", shortName: "Setwan", category: "Pemerintahan" },
-  { username: "bappedalitbang", password: "bappedalitbang", name: "Badan Perencanaan Pembangunan Daerah, Penelitian dan Pengembangan", role: "sekretariat", mustChangePassword: true, orgId: "opd-bappedalitbang", shortName: "Bappeda Litbang", category: "Perencanaan" },
-  { username: "bkad", password: "bkad", name: "Badan Keuangan dan Aset Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bkad", shortName: "BKAD", category: "Keuangan" },
-  { username: "bapenda", password: "bapenda", name: "Badan Pendapatan Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bapenda", shortName: "Bapenda", category: "Keuangan" },
-  { username: "bkpsdm", password: "bkpsdm", name: "Badan Kepegawaian dan Pengembangan Sumber Daya Manusia", role: "produsen", mustChangePassword: true, orgId: "opd-bkpsdm", shortName: "BKPSDM", category: "Pemerintahan" },
-  { username: "inspektorat", password: "inspektorat", name: "Inspektorat", role: "produsen", mustChangePassword: true, orgId: "opd-inspektorat", shortName: "Inspektorat", category: "Pengawasan" },
-  { username: "bakesbangpol", password: "bakesbangpol", name: "Badan Kesatuan Bangsa dan Politik", role: "produsen", mustChangePassword: true, orgId: "opd-bakesbangpol", shortName: "Bakesbangpol", category: "Pemerintahan" },
-  { username: "kectanjungpalas", password: "kectanjungpalas", name: "Kecamatan Tanjung Palas", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalas", shortName: "Kec. Tanjung Palas", category: "Kecamatan" },
-  { username: "kectanjungpalasbarat", password: "kectanjungpalasbarat", name: "Kecamatan Tanjung Palas Barat", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalasbarat", shortName: "Kec. Tanjung Palas Barat", category: "Kecamatan" },
-  { username: "kectanjungpalasutara", password: "kectanjungpalasutara", name: "Kecamatan Tanjung Palas Utara", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalasutara", shortName: "Kec. Tanjung Palas Utara", category: "Kecamatan" },
-  { username: "kectanjungpalastimur", password: "kectanjungpalastimur", name: "Kecamatan Tanjung Palas Timur", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalastimur", shortName: "Kec. Tanjung Palas Timur", category: "Kecamatan" },
-  { username: "kectanjungselor", password: "kectanjungselor", name: "Kecamatan Tanjung Selor", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungselor", shortName: "Kec. Tanjung Selor", category: "Kecamatan" },
-  { username: "kectanjungpalastengah", password: "kectanjungpalastengah", name: "Kecamatan Tanjung Palas Tengah", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalastengah", shortName: "Kec. Tanjung Palas Tengah", category: "Kecamatan" },
-  { username: "kecpeso", password: "kecpeso", name: "Kecamatan Peso", role: "produsen", mustChangePassword: true, orgId: "opd-kecpeso", shortName: "Kec. Peso", category: "Kecamatan" },
-  { username: "kecpesohilir", password: "kecpesohilir", name: "Kecamatan Peso Hilir", role: "produsen", mustChangePassword: true, orgId: "opd-kecpesohilir", shortName: "Kec. Peso Hilir", category: "Kecamatan" },
-  { username: "kecsekatak", password: "kecsekatak", name: "Kecamatan Sekatak", role: "produsen", mustChangePassword: true, orgId: "opd-kecsekatak", shortName: "Kec. Sekatak", category: "Kecamatan" },
-  { username: "kecbunyu", password: "kecbunyu", name: "Kecamatan Bunyu", role: "produsen", mustChangePassword: true, orgId: "opd-kecbunyu", shortName: "Kec. Bunyu", category: "Kecamatan" },
+  { username: "disdikbud", name: "Dinas Pendidikan dan Kebudayaan", role: "produsen", mustChangePassword: true, orgId: "opd-dikbud", shortName: "Disdikbud", category: "Layanan Dasar" },
+  { username: "dinkes", name: "Dinas Kesehatan", role: "produsen", mustChangePassword: true, orgId: "opd-dinkes", shortName: "Dinkes", category: "Layanan Dasar" },
+  { username: "dpupr", name: "Dinas Pekerjaan Umum dan Penataan Ruang", role: "produsen", mustChangePassword: true, orgId: "opd-dpupr", shortName: "DPUPR", category: "Infrastruktur" },
+  { username: "dprkpp", name: "Dinas Perumahan Rakyat, Kawasan Permukiman dan Pertanahan", role: "produsen", mustChangePassword: true, orgId: "opd-pupr", shortName: "DPRKPP", category: "Infrastruktur" },
+  { username: "satpolpppmk", name: "Satuan Polisi Pamong Praja dan Pemadam Kebakaran", role: "produsen", mustChangePassword: true, orgId: "opd-satpolpppmk", shortName: "Satpol PP & PMK", category: "Ketertiban Umum" },
+  { username: "bpbd", name: "Badan Penanggulangan Bencana Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bpbd", shortName: "BPBD", category: "Ketertiban Umum" },
+  { username: "dinsos", name: "Dinas Sosial", role: "produsen", mustChangePassword: true, orgId: "opd-dinsos", shortName: "Dinsos", category: "Layanan Dasar" },
+  { username: "dp3ap2kb", name: "Dinas Pemberdayaan Perempuan dan Perlindungan Anak serta Pengendalian Penduduk dan Keluarga Berencana", role: "produsen", mustChangePassword: true, orgId: "opd-dp3ap2kb", shortName: "DP3AP2KB", category: "Layanan Dasar" },
+  { username: "ketpang", name: "Dinas Ketahanan Pangan", role: "produsen", mustChangePassword: true, orgId: "opd-ketpang", shortName: "Dinas Ketahanan Pangan", category: "Perekonomian" },
+  { username: "dlh", name: "Dinas Lingkungan Hidup", role: "produsen", mustChangePassword: true, orgId: "opd-dlh", shortName: "DLH", category: "Infrastruktur" },
+  { username: "disdukcapil", name: "Dinas Kependudukan dan Pencatatan Sipil", role: "produsen", mustChangePassword: true, orgId: "opd-disdukcapil", shortName: "Disdukcapil", category: "Layanan Dasar" },
+  { username: "dpmd", name: "Dinas Pemberdayaan Masyarakat dan Desa", role: "produsen", mustChangePassword: true, orgId: "opd-dpmd", shortName: "DPMD", category: "Pemerintahan" },
+  { username: "dishub", name: "Dinas Perhubungan", role: "produsen", mustChangePassword: true, orgId: "opd-dishub", shortName: "Dishub", category: "Infrastruktur" },
+  { username: "dkip", name: "Dinas Komunikasi, Informatika dan Persandian", role: "walidata", mustChangePassword: true, orgId: "opd-dkip", shortName: "DKIP", category: "Layanan Teknis" },
+  { username: "dkukmpp", name: "Dinas Koperasi Usaha Kecil dan Menengah, Perindustrian dan Perdagangan", role: "produsen", mustChangePassword: true, orgId: "opd-koperasi", shortName: "DKUKMPP", category: "Perekonomian" },
+  { username: "dpmptsp", name: "Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu", role: "produsen", mustChangePassword: true, orgId: "opd-dpmptsp", shortName: "DPMPTSP", category: "Perekonomian" },
+  { username: "dkop", name: "Dinas Kepemudaan, Olahraga dan Pariwisata", role: "produsen", mustChangePassword: true, orgId: "opd-dkop", shortName: "DKOP", category: "Perekonomian" },
+  { username: "dpk", name: "Dinas Perpustakaan dan Kearsipan", role: "produsen", mustChangePassword: true, orgId: "opd-dpk", shortName: "DPK", category: "Layanan Teknis" },
+  { username: "diskan", name: "Dinas Perikanan", role: "produsen", mustChangePassword: true, orgId: "opd-diskan", shortName: "Dinas Perikanan", category: "Perekonomian" },
+  { username: "distan", name: "Dinas Pertanian", role: "produsen", mustChangePassword: true, orgId: "opd-pertanian", shortName: "Dinas Pertanian", category: "Perekonomian" },
+  { username: "disnakertrans", name: "Dinas Transmigrasi dan Tenaga Kerja", role: "produsen", mustChangePassword: true, orgId: "opd-disnakertrans", shortName: "Disnakertrans", category: "Perekonomian" },
+  { username: "setda", name: "Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-setda", shortName: "Setda", category: "Pemerintahan" },
+  { username: "setwan", name: "Sekretariat DPRD", role: "produsen", mustChangePassword: true, orgId: "opd-setwan", shortName: "Setwan", category: "Pemerintahan" },
+  { username: "bappedalitbang", name: "Badan Perencanaan Pembangunan Daerah, Penelitian dan Pengembangan", role: "sekretariat", mustChangePassword: true, orgId: "opd-bappedalitbang", shortName: "Bappeda Litbang", category: "Perencanaan" },
+  { username: "bkad", name: "Badan Keuangan dan Aset Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bkad", shortName: "BKAD", category: "Keuangan" },
+  { username: "bapenda", name: "Badan Pendapatan Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bapenda", shortName: "Bapenda", category: "Keuangan" },
+  { username: "bkpsdm", name: "Badan Kepegawaian dan Pengembangan Sumber Daya Manusia", role: "produsen", mustChangePassword: true, orgId: "opd-bkpsdm", shortName: "BKPSDM", category: "Pemerintahan" },
+  { username: "inspektorat", name: "Inspektorat", role: "produsen", mustChangePassword: true, orgId: "opd-inspektorat", shortName: "Inspektorat", category: "Pengawasan" },
+  { username: "bakesbangpol", name: "Badan Kesatuan Bangsa dan Politik", role: "produsen", mustChangePassword: true, orgId: "opd-bakesbangpol", shortName: "Bakesbangpol", category: "Pemerintahan" },
+  { username: "kectanjungpalas", name: "Kecamatan Tanjung Palas", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalas", shortName: "Kec. Tanjung Palas", category: "Kecamatan" },
+  { username: "kectanjungpalasbarat", name: "Kecamatan Tanjung Palas Barat", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalasbarat", shortName: "Kec. Tanjung Palas Barat", category: "Kecamatan" },
+  { username: "kectanjungpalasutara", name: "Kecamatan Tanjung Palas Utara", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalasutara", shortName: "Kec. Tanjung Palas Utara", category: "Kecamatan" },
+  { username: "kectanjungpalastimur", name: "Kecamatan Tanjung Palas Timur", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalastimur", shortName: "Kec. Tanjung Palas Timur", category: "Kecamatan" },
+  { username: "kectanjungselor", name: "Kecamatan Tanjung Selor", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungselor", shortName: "Kec. Tanjung Selor", category: "Kecamatan" },
+  { username: "kectanjungpalastengah", name: "Kecamatan Tanjung Palas Tengah", role: "produsen", mustChangePassword: true, orgId: "opd-kectanjungpalastengah", shortName: "Kec. Tanjung Palas Tengah", category: "Kecamatan" },
+  { username: "kecpeso", name: "Kecamatan Peso", role: "produsen", mustChangePassword: true, orgId: "opd-kecpeso", shortName: "Kec. Peso", category: "Kecamatan" },
+  { username: "kecpesohilir", name: "Kecamatan Peso Hilir", role: "produsen", mustChangePassword: true, orgId: "opd-kecpesohilir", shortName: "Kec. Peso Hilir", category: "Kecamatan" },
+  { username: "kecsekatak", name: "Kecamatan Sekatak", role: "produsen", mustChangePassword: true, orgId: "opd-kecsekatak", shortName: "Kec. Sekatak", category: "Kecamatan" },
+  { username: "kecbunyu", name: "Kecamatan Bunyu", role: "produsen", mustChangePassword: true, orgId: "opd-kecbunyu", shortName: "Kec. Bunyu", category: "Kecamatan" },
   // USULAN AKUN TAMBAHAN (1 - 7)
-  { username: "bps6502", password: "bps6502", name: "Badan Pusat Statistik Kabupaten Bulungan", role: "pembina", mustChangePassword: true, email: "bps6502@bps.go.id", orgId: "opd-bps", shortName: "BPS Bulungan", category: "Statistik" },
-  { username: "bappedalitbangkaltara", password: "bappedalitbangkaltara", name: "Badan Perencanaan Pembangunan Daerah, Penelitian dan Pengembangan Provinsi Kalimantan Utara", role: "viewer", mustChangePassword: true, email: "bappedalitbangkaltara@kaltaraprov.go.id", orgId: "opd-bappedalitbangkaltara", shortName: "Bappeda Litbang Prov. Kaltara", category: "Instansi Provinsi" },
-  { username: "bagorganisasi", password: "bagorganisasi", name: "Bagian Organisasi Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagorganisasi", shortName: "Bag. Organisasi Setda", category: "Pemerintahan" },
-  { username: "bagpemerintahan", password: "bagpemerintahan", name: "Bagian Pemerintahan Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagpemerintahan", shortName: "Bag. Pemerintahan Setda", category: "Pemerintahan" },
-  { username: "bagumum", password: "bagumum", name: "Bagian Umum Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagumum", shortName: "Bag. Umum Setda", category: "Pemerintahan" },
-  { username: "bidpsik", password: "bidpsik", name: "Bidang Perekonomian, SDA, Infrastruktur, dan Kewilayahan Bappeda Litbang", role: "produsen", mustChangePassword: true, orgId: "opd-bidpsik", shortName: "Bid. PSIK Bappeda Litbang", category: "Perencanaan" },
-  { username: "rsud", password: "rsud", name: "RSUD", role: "produsen", mustChangePassword: true, orgId: "opd-rsud", shortName: "RSUD", category: "Layanan Dasar" },
+  { username: "bps6502", name: "Badan Pusat Statistik Kabupaten Bulungan", role: "pembina", mustChangePassword: true, email: "bps6502@bps.go.id", orgId: "opd-bps", shortName: "BPS Bulungan", category: "Statistik" },
+  { username: "bappedalitbangkaltara", name: "Badan Perencanaan Pembangunan Daerah, Penelitian dan Pengembangan Provinsi Kalimantan Utara", role: "viewer", mustChangePassword: true, email: "bappedalitbangkaltara@kaltaraprov.go.id", orgId: "opd-bappedalitbangkaltara", shortName: "Bappeda Litbang Prov. Kaltara", category: "Instansi Provinsi" },
+  { username: "bagorganisasi", name: "Bagian Organisasi Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagorganisasi", shortName: "Bag. Organisasi Setda", category: "Pemerintahan" },
+  { username: "bagpemerintahan", name: "Bagian Pemerintahan Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagpemerintahan", shortName: "Bag. Pemerintahan Setda", category: "Pemerintahan" },
+  { username: "bagumum", name: "Bagian Umum Sekretariat Daerah", role: "produsen", mustChangePassword: true, orgId: "opd-bagumum", shortName: "Bag. Umum Setda", category: "Pemerintahan" },
+  { username: "bidpsik", name: "Bidang Perekonomian, SDA, Infrastruktur, dan Kewilayahan Bappeda Litbang", role: "produsen", mustChangePassword: true, orgId: "opd-bidpsik", shortName: "Bid. PSIK Bappeda Litbang", category: "Perencanaan" },
+  { username: "rsud", name: "RSUD", role: "produsen", mustChangePassword: true, orgId: "opd-rsud", shortName: "RSUD", category: "Layanan Dasar" },
 ];
+
+function resolveSeedAccountCredential(spec: SeedAccountSpec): { password: string; mustChangePassword: boolean } {
+  const configuredBootstrap = process.env.INTERNAL_BOOTSTRAP_PASSWORD?.trim();
+  const useUsernamePasswords = process.env.INTERNAL_SEED_USE_USERNAME_PASSWORDS?.trim().toLowerCase() === "true";
+  const adminMustChange = process.env.INTERNAL_ADMIN_MUST_CHANGE_PASSWORD?.trim().toLowerCase() === "true";
+
+  if (process.env.NODE_ENV === "production") {
+    if (!configuredBootstrap) {
+      throw new Error("INTERNAL_BOOTSTRAP_PASSWORD wajib dikonfigurasi di production.");
+    }
+
+    if (spec.username === "admin") {
+      return {
+        password: configuredBootstrap,
+        mustChangePassword: adminMustChange,
+      };
+    }
+
+    if (useUsernamePasswords) {
+      return {
+        password: spec.username,
+        mustChangePassword: true,
+      };
+    }
+
+    return {
+      password: randomBytes(24).toString("base64url"),
+      mustChangePassword: true,
+    };
+  }
+
+  if (spec.username === "admin") {
+    return {
+      password: configuredBootstrap || "bulungan-dev-admin",
+      mustChangePassword: false,
+    };
+  }
+
+  return {
+    password: configuredBootstrap || spec.username,
+    mustChangePassword: spec.mustChangePassword,
+  };
+}
 
 function getLocalPath(filename: string): string {
   return resolveLocalStorePath(filename, "internal-portal-store");
@@ -344,10 +387,11 @@ function buildUsers(): InternalUser[] {
   return SEED_ACCOUNT_SPECS.map((spec, index) => {
     const orgId = spec.orgId ?? `opd-${spec.username}`;
     const shortName = spec.shortName ?? spec.name;
+    const cred = resolveSeedAccountCredential(spec);
     return {
       id: `user-${spec.username}`,
       username: spec.username,
-      password: hashInternalPassword(spec.password),
+      password: hashInternalPassword(cred.password),
       name: spec.name,
       email: spec.email ?? `${spec.username}@bulungankab.go.id`,
       phone: "-",
@@ -357,7 +401,8 @@ function buildUsers(): InternalUser[] {
       avatar: index % 2 === 0 ? ("male" as const) : ("female" as const),
       permissions: getRolePermissions(spec.role),
       status: "Aktif" as const,
-      mustChangePassword: spec.mustChangePassword,
+      mustChangePassword: cred.mustChangePassword,
+      sessionVersion: 1,
     };
   });
 }
@@ -432,9 +477,9 @@ function buildSettings(): PortalSettings {
     heroSubheadline: "Menyatukan dataset sektoral, metadata, dan publikasi lintas OPD dalam satu alur kerja yang terpantau.",
     footerNote: "Kelola data lebih cepat, konsisten, dan siap dipublikasikan.",
     highlightDatasetSlugs: [
-      "jumlah-penduduk-bulungan-2023-2025",
-      "peta-sebaran-fasilitas-kesehatan",
-      "data-sekolah-dan-peserta-didik",
+      "data-kependudukan-menurut-kecamatan-kabupaten-bulungan",
+      "series-jumlah-koperasi-aktif-kecamatan-bulungan-2022-2025",
+      "laju-inflasi-bulanan-menurut-kelompok-pengeluaran-tanjung-selor-2025",
     ],
     notificationBanner: "Perbarui metadata minimum sebelum mengajukan dataset ke walidata.",
     defaultWalidataUserId: "user-dkip",
@@ -444,7 +489,7 @@ function buildSettings(): PortalSettings {
 function buildSeedStore(): InternalPortalStore {
   const organizations = buildOrganizations();
   const users = buildUsers();
-  const datasets: InternalDataset[] = [];
+  const datasets: InternalDataset[] = buildRealLocalDatasets();
   const topics = buildTopics(organizations);
 
   const notifications: InternalNotification[] = [
@@ -561,11 +606,41 @@ function buildSession(user: InternalUser, organizations: InternalOrganization[])
     organizationId: user.organizationId,
     organizationName: organization?.shortName ?? organization?.name ?? "Walidata",
     mustChangePassword: Boolean(user.mustChangePassword),
+    sessionVersion: user.sessionVersion ?? 1,
+    authSource: "local",
   };
 }
 
 async function bootstrapFromLegacyFiles(store: InternalPortalStore): Promise<InternalPortalStore> {
   return store;
+}
+
+let storeInitPromise: Promise<InternalPortalStore> | null = null;
+
+function mergeOrganizationsForMigration(
+  existingOrgs: InternalOrganization[] | undefined,
+  seedOrgs: InternalOrganization[],
+): InternalOrganization[] {
+  if (!Array.isArray(existingOrgs) || existingOrgs.length === 0) {
+    return seedOrgs;
+  }
+
+  const existingIds = new Set(existingOrgs.map((org) => org.id));
+  const missingSeedOrgs = seedOrgs.filter((org) => !existingIds.has(org.id));
+  return [...existingOrgs, ...missingSeedOrgs];
+}
+
+function mergeUsersForMigration(
+  existingUsers: InternalUser[] | undefined,
+  seedUsers: InternalUser[],
+): InternalUser[] {
+  if (!Array.isArray(existingUsers) || existingUsers.length === 0) {
+    return seedUsers;
+  }
+
+  const existingUsernames = new Set(existingUsers.map((user) => user.username.toLowerCase()));
+  const missingSeedUsers = seedUsers.filter((user) => !existingUsernames.has(user.username.toLowerCase()));
+  return [...existingUsers, ...missingSeedUsers];
 }
 
 export async function loadInternalPortalStore(): Promise<InternalPortalStore> {
@@ -575,21 +650,47 @@ export async function loadInternalPortalStore(): Promise<InternalPortalStore> {
   let loaded: InternalPortalStore;
   if (existing?.version === STORE_VERSION) {
     loaded = existing;
-  } else if (existing) {
-    // Migrate from older version to preserve user data (Berita, Datasets)
-    const seed = await bootstrapFromLegacyFiles(buildSeedStore());
-    loaded = {
-      ...seed,
-      publications: existing.publications ?? [],
-      auditLogs: existing.auditLogs ?? [],
-      notifications: existing.notifications ?? seed.notifications,
-      datasets: existing.datasets && existing.datasets.length > 0 ? existing.datasets : seed.datasets,
-      version: STORE_VERSION,
-    };
-    await writeJsonFile(storePath, loaded);
   } else {
-    loaded = await bootstrapFromLegacyFiles(buildSeedStore());
-    await writeJsonFile(storePath, loaded);
+    if (!storeInitPromise) {
+      storeInitPromise = withStoreWriteLock(async () => {
+        const latestExisting = await readJsonFile<InternalPortalStore | null>(storePath, null);
+        if (latestExisting?.version === STORE_VERSION) {
+          return latestExisting;
+        }
+
+        const seed = await bootstrapFromLegacyFiles(buildSeedStore());
+        const migrated: InternalPortalStore = latestExisting
+          ? {
+              ...seed,
+              users: mergeUsersForMigration(latestExisting.users, seed.users),
+              organizations: mergeOrganizationsForMigration(latestExisting.organizations, seed.organizations),
+              topics:
+                Array.isArray(latestExisting.topics) && latestExisting.topics.length > 0
+                  ? latestExisting.topics
+                  : seed.topics,
+              settings: {
+                ...seed.settings,
+                ...(latestExisting.settings ?? {}),
+              },
+              publications: latestExisting.publications ?? [],
+              auditLogs: latestExisting.auditLogs ?? [],
+              notifications: latestExisting.notifications ?? seed.notifications,
+              datasets:
+                latestExisting.datasets && latestExisting.datasets.length > 0
+                  ? latestExisting.datasets
+                  : seed.datasets,
+              version: STORE_VERSION,
+            }
+          : seed;
+
+        await writeJsonFile(storePath, migrated);
+        return migrated;
+      }).finally(() => {
+        storeInitPromise = null;
+      });
+    }
+
+    loaded = await storeInitPromise;
   }
 
   // Normalize legacy roles (admin→sekretariat, operator/operator_opd→produsen)
@@ -687,15 +788,27 @@ export async function loadInternalPortalStore(): Promise<InternalPortalStore> {
         }
       }
     }
+    if (!Array.isArray(loaded.datasets)) {
+      loaded.datasets = [];
+      dirty = true;
+    }
+    const existingDatasetSlugs = new Set(loaded.datasets.map((item) => item.slug));
+    for (const seedDataset of buildRealLocalDatasets()) {
+      if (!existingDatasetSlugs.has(seedDataset.slug)) {
+        loaded.datasets.push(seedDataset);
+        existingDatasetSlugs.add(seedDataset.slug);
+        dirty = true;
+      }
+    }
     if (dirty) {
-      await writeJsonFile(storePath, loaded);
+      await withStoreWriteLock(() => writeJsonFile(storePath, loaded));
     }
   }
 
   return loaded;
 }
 
-export async function saveInternalPortalStore(store: InternalPortalStore): Promise<void> {
+async function saveInternalPortalStore(store: InternalPortalStore): Promise<void> {
   await writeJsonFile(getStorePath(), {
     ...store,
     version: STORE_VERSION,
@@ -720,7 +833,7 @@ export async function authenticateInternalUser(
 ): Promise<InternalSession | null> {
   const normalizedIdentifier = username.trim().toLowerCase();
   const store = await loadInternalPortalStore();
-  const user = store.users.find(
+  const matched = store.users.find(
     (item) =>
       (item.username.toLowerCase() === normalizedIdentifier ||
         item.email.toLowerCase() === normalizedIdentifier) &&
@@ -728,16 +841,182 @@ export async function authenticateInternalUser(
       item.status === "Aktif",
   );
 
-  if (!user) {
+  if (!matched) {
     return null;
   }
 
-  user.lastLoginAt = new Date().toISOString();
-  if (!isHashedInternalPassword(user.password)) {
-    user.password = hashInternalPassword(password);
+  return withInternalPortalStore(async (latestStore) => {
+    const userIndex = latestStore.users.findIndex((item) => item.id === matched.id);
+    if (userIndex < 0) {
+      return { store: latestStore, result: null };
+    }
+
+    const latestUser = latestStore.users[userIndex];
+    if (latestUser.status !== "Aktif") {
+      return { store: latestStore, result: null };
+    }
+
+    const updatedUser: InternalUser = {
+      ...latestUser,
+      lastLoginAt: new Date().toISOString(),
+      password: isHashedInternalPassword(latestUser.password)
+        ? latestUser.password
+        : hashInternalPassword(password),
+    };
+
+    const nextUsers = [...latestStore.users];
+    nextUsers[userIndex] = updatedUser;
+
+    return {
+      store: {
+        ...latestStore,
+        users: nextUsers,
+      },
+      result: buildSession(updatedUser, latestStore.organizations),
+    };
+  });
+}
+
+export async function verifyActiveInternalSession(session: InternalSession): Promise<InternalSession | null> {
+  if (session.authSource === "ckan") {
+    return session;
   }
-  await saveInternalPortalStore(store);
+
+  const store = await loadInternalPortalStore();
+  const user = store.users.find((item) => item.id === session.userId);
+  if (!user || user.status !== "Aktif") {
+    return null;
+  }
+
+  const expectedVersion = user.sessionVersion ?? 1;
+  const sessionVersion = session.sessionVersion ?? 1;
+  if (expectedVersion !== sessionVersion) {
+    return null;
+  }
+
   return buildSession(user, store.organizations);
+}
+
+export async function markInternalNotificationsRead(
+  session: InternalSession,
+  input: { action: "markAllAsRead" | "markAsRead"; notificationId?: string },
+): Promise<{ found: boolean }> {
+  return withInternalPortalStore<{ found: boolean }>(async (store) => {
+    if (input.action === "markAllAsRead") {
+      const nextNotifications = store.notifications.map((notif) => {
+        if (canSessionAccessNotification(notif, session) && !notif.readByUserIds.includes(session.userId)) {
+          return {
+            ...notif,
+            readByUserIds: [...notif.readByUserIds, session.userId],
+          };
+        }
+        return notif;
+      });
+
+      return {
+        store: {
+          ...store,
+          notifications: nextNotifications,
+        },
+        result: { found: true },
+      };
+    }
+
+    const notificationId = input.notificationId?.trim();
+    if (!notificationId) {
+      return { store, result: { found: false } };
+    }
+
+    const target = store.notifications.find((notif) => notif.id === notificationId);
+    if (!target || !canSessionAccessNotification(target, session)) {
+      return { store, result: { found: false } };
+    }
+
+    const nextNotifications = store.notifications.map((notif) => {
+      if (notif.id === notificationId && !notif.readByUserIds.includes(session.userId)) {
+        return {
+          ...notif,
+          readByUserIds: [...notif.readByUserIds, session.userId],
+        };
+      }
+      return notif;
+    });
+
+    return {
+      store: {
+        ...store,
+        notifications: nextNotifications,
+      },
+      result: { found: true },
+    };
+  });
+}
+
+export async function pushPublicDataRequestNotification(input: {
+  ticketId: string;
+  requesterName: string;
+  requesterInstitution: string;
+  targetLabel: string;
+}): Promise<void> {
+  await withInternalPortalStore(async (store) => {
+    const nextStore = pushNotification(
+      store,
+      `Permintaan data baru (${input.ticketId})`,
+      `${input.requesterName} (${input.requesterInstitution}) mengajukan permintaan data ke ${input.targetLabel}.`,
+      "/internal/monitoring?tab=permintaan",
+      ["admin", "sekretariat", "walidata"],
+    );
+
+    return { store: nextStore, result: undefined };
+  });
+}
+
+export async function incrementDatasetMetric(
+  target: { slug?: string; resourceUrl?: string },
+  metric: "view" | "download",
+): Promise<void> {
+  const slug = target.slug?.trim();
+  const resourceUrl = target.resourceUrl?.trim();
+  if (!slug && !resourceUrl) {
+    return;
+  }
+
+  await withInternalPortalStore(async (store) => {
+    const index = store.datasets.findIndex((dataset) => {
+      if (slug && dataset.slug === slug) {
+        return true;
+      }
+      if (resourceUrl && dataset.resources.some((resource) => resource.url.endsWith(resourceUrl))) {
+        return true;
+      }
+      return false;
+    });
+
+    if (index < 0) {
+      return { store, result: undefined };
+    }
+
+    const current = store.datasets[index];
+    const nextViewCount = metric === "view" ? current.viewCount + 1 : current.viewCount;
+    const nextDownloadCount = metric === "download" ? current.downloadCount + 1 : current.downloadCount;
+    const nextPopularityScore = current.popularityScore + (metric === "download" ? 3 : 1);
+
+    const nextDatasets = [...store.datasets];
+    nextDatasets[index] = {
+      ...current,
+      viewCount: nextViewCount,
+      downloadCount: nextDownloadCount,
+      popularityScore: nextPopularityScore,
+    };
+
+    return {
+      store: {
+        ...store,
+        datasets: nextDatasets,
+      },
+      result: undefined,
+    };
+  });
 }
 
 export async function getInternalUserBySession(session: InternalSession): Promise<InternalUser | null> {
@@ -1346,7 +1625,7 @@ export async function updateInternalDataset(
   input: DatasetUpdateInput,
   session: InternalSession,
 ): Promise<{ slug: string; updatedAt: string }> {
-  return withInternalPortalStore(async (store) => {
+  const outcome = await withInternalPortalStore(async (store) => {
     const index = store.datasets.findIndex((item) => item.slug === slug);
     if (index < 0) {
       throw new Error("Dataset tidak ditemukan.");
@@ -1420,11 +1699,20 @@ export async function updateInternalDataset(
     return {
       store: nextStore,
       result: {
-        slug: updated.slug,
-        updatedAt,
+        updated,
+        response: {
+          slug: updated.slug,
+          updatedAt,
+        },
       },
     };
   });
+
+  if (outcome.updated.status === "Published") {
+    await syncInternalDatasetToCkan(outcome.updated);
+  }
+
+  return outcome.response;
 }
 
 export async function deleteInternalDataset(
@@ -1440,10 +1728,11 @@ export async function deleteInternalDataset(
 
     const dataset = store.datasets[index];
 
-    // Call CKAN API to delete the package
-    const ckanBaseUrl = (process.env.CKAN_BASE_URL ?? "").trim();
+    // Call CKAN API to delete the package by slug (fallback id)
+    const ckanBaseUrl = (process.env.CKAN_BASE_URL ?? "").trim().replace(/\/+$/, "");
     const apiKey = (process.env.CKAN_API_KEY ?? "").trim();
-    if (ckanBaseUrl && apiKey && dataset.id) {
+    const deleteTarget = dataset.slug || dataset.id;
+    if (ckanBaseUrl && apiKey && deleteTarget) {
       try {
         await fetch(`${ckanBaseUrl}/api/3/action/package_delete`, {
           method: "POST",
@@ -1451,7 +1740,7 @@ export async function deleteInternalDataset(
             "Content-Type": "application/json",
             Authorization: apiKey,
           },
-          body: JSON.stringify({ id: dataset.id }),
+          body: JSON.stringify({ id: deleteTarget }),
         });
       } catch {
         // CKAN delete failure is non-fatal — still remove from local store
@@ -1477,8 +1766,8 @@ export async function transitionInternalDataset(
   toStatus: Dataset["status"],
   session: InternalSession,
   reviewNote?: string,
-): Promise<{ persistedTo: "mock-api"; updatedAt: string }> {
-  return withInternalPortalStore(async (store) => {
+): Promise<{ persistedTo: "mock-api" | "ckan"; updatedAt: string }> {
+  const outcome = await withInternalPortalStore(async (store) => {
     const index = store.datasets.findIndex((item) => item.slug === slug);
     if (index < 0) {
       throw new Error("Dataset workflow tidak ditemukan.");
@@ -1578,23 +1867,36 @@ export async function transitionInternalDataset(
     return {
       store: nextStore,
       result: {
-        persistedTo: "mock-api",
+        updated,
         updatedAt,
       },
     };
   });
+
+  let persistedTo: "mock-api" | "ckan" = "mock-api";
+  if (toStatus === "Published" || fromStatus === "Published" || toStatus === "Archived") {
+    const syncRes = await syncInternalDatasetToCkan(outcome.updated);
+    if (syncRes.synced) {
+      persistedTo = "ckan";
+    }
+  }
+
+  return {
+    persistedTo,
+    updatedAt: outcome.updatedAt,
+  };
 }
 
 export async function updateInternalPassword(
   session: InternalSession,
   currentPassword: string,
   nextPassword: string,
-): Promise<void> {
+): Promise<{ sessionVersion: number }> {
   if (currentPassword === nextPassword) {
     throw new Error("Password baru tidak boleh sama dengan password saat ini.");
   }
 
-  await withInternalPortalStore(async (store) => {
+  return withInternalPortalStore(async (store) => {
     const user = store.users.find((item) => item.id === session.userId);
     if (!user) {
       throw new Error("User internal tidak ditemukan.");
@@ -1604,12 +1906,14 @@ export async function updateInternalPassword(
       throw new Error("Password saat ini tidak sesuai.");
     }
 
+    const nextSessionVersion = (user.sessionVersion ?? 1) + 1;
     user.password = hashInternalPassword(nextPassword);
     user.mustChangePassword = false;
+    user.sessionVersion = nextSessionVersion;
 
     return {
       store,
-      result: undefined,
+      result: { sessionVersion: nextSessionVersion },
     };
   });
 }
@@ -2098,6 +2402,7 @@ export async function createInternalUser(
       permissions: getRolePermissions(role),
       status: input.status === "Nonaktif" ? "Nonaktif" : "Aktif",
       mustChangePassword: input.mustChangePassword !== undefined ? Boolean(input.mustChangePassword) : true,
+      sessionVersion: 1,
     };
 
     const auditEntry: InternalAuditLog = {
@@ -2189,6 +2494,12 @@ export async function updateInternalUser(
         ? input.organizationId.trim()
         : existing.organizationId;
 
+    const shouldInvalidateSessions =
+      passwordChanged ||
+      nextRole !== existing.role ||
+      nextOrganizationId !== existing.organizationId ||
+      nextStatus !== existing.status;
+
     const updatedUser: InternalUser = {
       ...existing,
       username: nextUsername,
@@ -2201,6 +2512,7 @@ export async function updateInternalUser(
       organizationId: nextOrganizationId,
       permissions: getRolePermissions(nextRole),
       status: nextStatus,
+      sessionVersion: shouldInvalidateSessions ? (existing.sessionVersion ?? 1) + 1 : (existing.sessionVersion ?? 1),
       mustChangePassword:
         input.mustChangePassword !== undefined
           ? Boolean(input.mustChangePassword)

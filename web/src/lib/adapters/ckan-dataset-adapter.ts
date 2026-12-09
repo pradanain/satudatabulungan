@@ -723,7 +723,13 @@ export class CkanDatasetAdapter implements DatasetAdapter {
   }
 
   async listDatasets(filters: DatasetFilters = {}): Promise<Dataset[]> {
-    const result = await this.fetchAction<CkanSearchResult>("package_search", "rows=100&start=0");
+    const fq = encodeURIComponent(
+      "-extras_content_type:(infografis OR publikasi OR news OR berita OR accounts OR akun)",
+    );
+    const result = await this.fetchAction<CkanSearchResult>(
+      "package_search",
+      `fq=${fq}&rows=500&start=0`,
+    );
     const mapped = await Promise.all(
       result.results
         .filter((pkg) => isMainDatasetPackage(pkg))
@@ -737,7 +743,7 @@ export class CkanDatasetAdapter implements DatasetAdapter {
     return sortDatasets(filtered, filters.sort ?? "terbaru");
   }
 
-  async getDatasetBySlug(slug: string): Promise<Dataset | null> {
+  async getDatasetBySlug(slug: string, options?: { includePreview?: boolean }): Promise<Dataset | null> {
     const result = await this.fetchAction<CkanPackage>("package_show", `id=${encodeURIComponent(slug)}`);
     if (!result) {
       return null;
@@ -748,7 +754,7 @@ export class CkanDatasetAdapter implements DatasetAdapter {
 
     return mapPackageToDataset(result, {
       ckanBaseUrl: this.ckanBaseUrl,
-      buildPreviewFromResource: true,
+      buildPreviewFromResource: options?.includePreview !== false,
     });
   }
 

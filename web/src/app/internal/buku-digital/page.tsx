@@ -5,7 +5,12 @@ import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  ensureLocalDataSyncedToCkan,
+  getMergedInternalPublicationsForType,
+} from "@/lib/services/ckan-local-sync-service";
 import { getCkanPublications, mapPortalDatasetToPublication } from "@/lib/services/ckan-portal-api";
+import { isSameOrgId } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { hasPermission } from "@/lib/utils/internal-auth";
 import { formatCompactNumber } from "@/lib/utils/formatters";
@@ -32,6 +37,8 @@ export default async function InternalBukuDigitalPage({ searchParams }: PageProp
       : "semua";
 
   const session = await requireInternalSession("bukuDigital");
+  ensureLocalDataSyncedToCkan();
+
   let rawBooks = [] as Awaited<ReturnType<typeof getCkanPublications>>;
   let loadError: string | null = null;
   try {
@@ -39,17 +46,25 @@ export default async function InternalBukuDigitalPage({ searchParams }: PageProp
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Unknown error";
     console.error(`[internal/buku-digital] gagal memuat publikasi dari CKAN: ${reason}`);
-    loadError = "Data buku digital dari CKAN sedang tidak tersedia. Menampilkan data kosong sementara.";
+    loadError =
+      "Backend CKAN sedang tidak aktif. Menampilkan data buku digital lokal yang akan otomatis tersinkron ke CKAN saat server CKAN aktif.";
   }
 
-  const allBooks = rawBooks.map(mapPortalDatasetToPublication);
+  const allBooks = await getMergedInternalPublicationsForType(
+    "digital_publication",
+    rawBooks.map(mapPortalDatasetToPublication),
+  );
   const normalizeOrg = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const sessionOrgNorm = normalizeOrg(session.organizationName || "");
   const allFiltered =
     hasPermission(session, "content.view_all")
       ? allBooks
       : allBooks.filter((pub) => {
-          if (pub.organizationId === session.organizationId || pub.createdByUserId === session.username) {
+          if (
+            isSameOrgId(pub.organizationId, session.organizationId) ||
+            pub.createdByUserId === session.username ||
+            pub.createdByUserId === session.userId
+          ) {
             return true;
           }
           const pubOrgNorm = normalizeOrg(pub.organizationName || "");

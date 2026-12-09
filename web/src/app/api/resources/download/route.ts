@@ -1,4 +1,11 @@
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
 import { NextResponse } from "next/server";
+import { getDatasetById } from "@/lib/services/ckan-portal-api";
+import { getPublicDatasetBySlug } from "@/lib/services/dataset-service";
+import { incrementDatasetMetric, loadInternalPortalStore } from "@/lib/services/internal-store";
+import { getInternalSessionFromCookieHeader } from "@/lib/utils/internal-auth-server";
+import { getCandidateLocalUploadsDirs } from "@/lib/utils/local-store-path";
 import { fetchWithTimeout } from "@/lib/utils/upstream-error";
 
 export const dynamic = "force-dynamic";
@@ -21,15 +28,85 @@ function getCkanBaseCandidates(): URL[] {
   return parsed;
 }
 
-function isAllowedResourcePathname(pathname: string): boolean {
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return false;
+function getAllowedUploadHosts(requestUrl: URL, hostHeader: string | null): Set<string> {
+  const hosts = new Set<string>([requestUrl.host.toLowerCase()]);
+  if (hostHeader?.trim()) {
+    hosts.add(hostHeader.split(",")[0].trim().toLowerCase());
   }
 
-  if (decoded.includes("..") || decoded.includes("\\") || decoded.includes("\0")) {
+  for (const candidate of [
+    process.env.NEXT_PUBLIC_SITE_URL?.trim(),
+    process.env.CKAN_BASE_URL?.trim(),
+    process.env.NEXT_PUBLIC_CKAN_BASE_URL?.trim(),
+  ]) {
+    if (!candidate) continue;
+    try {
+      hosts.add(new URL(candidate).host.toLowerCase());
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  return hosts;
+}
+
+function decodeOnceStrict(value: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+
+  if (decoded.includes("%") || decoded.includes("..") || decoded.includes("\\") || decoded.includes("\0")) {
+    return null;
+  }
+
+  return decoded;
+}
+
+function extractSafeUploadFileName(
+  rawUrl: string,
+  requestUrl: URL,
+  hostHeader: string | null,
+): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  let pathname: string;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const allowedHosts = getAllowedUploadHosts(requestUrl, hostHeader);
+      const isLocalLoopback =
+        parsed.hostname.toLowerCase() === "localhost" || parsed.hostname === "127.0.0.1";
+      if (!allowedHosts.has(parsed.host.toLowerCase()) && !isLocalLoopback) {
+        return null;
+      }
+      pathname = parsed.pathname;
+    } catch {
+      return null;
+    }
+  } else {
+    const cleanRelative = trimmed.split("?")[0]?.split("#")[0] ?? "";
+    pathname = cleanRelative.startsWith("/")
+      ? cleanRelative
+      : `/${cleanRelative.replace(/^\.?\/+/, "")}`;
+  }
+
+  const decoded = decodeOnceStrict(pathname);
+  if (!decoded || !/^\/uploads\/[a-zA-Z0-9._-]+$/.test(decoded)) {
+    return null;
+  }
+
+  return decoded.slice("/uploads/".length);
+}
+
+function isAllowedResourcePathname(pathname: string): boolean {
+  const decoded = decodeOnceStrict(pathname);
+  if (!decoded) {
     return false;
   }
 
@@ -59,9 +136,10 @@ function resolveTargetUrl(rawUrl: string): URL | null {
       const absolute = new URL(trimmed);
       const allowedHosts = new Set(bases.map((base) => base.host.toLowerCase()));
       const host = absolute.host.toLowerCase();
+      const hostname = absolute.hostname.toLowerCase();
 
       // Jika host adalah CKAN (publik/internal) atau localhost/127.0.0.1 bawaan CKAN lokal
-      if (allowedHosts.has(host) || host.includes("localhost") || host.includes("127.0.0.1")) {
+      if (allowedHosts.has(host) || hostname === "localhost" || hostname === "127.0.0.1") {
         if (!isAllowedResourcePathname(absolute.pathname)) {
           return null;
         }
@@ -86,26 +164,138 @@ function resolveTargetUrl(rawUrl: string): URL | null {
   return resolved;
 }
 
-function sanitizeFilename(name: string | null): string {
+function sanitizeFilename(name: string | null, sourcePath?: string): string {
   const fallback = "dataset-resource";
   const normalized = (name ?? "").trim();
-  if (!normalized) {
-    return fallback;
+  let safeBase = normalized.replace(/[^a-zA-Z0-9._-]/g, "_") || fallback;
+
+  if (sourcePath) {
+    const sourceExt = extname(sourcePath).toLowerCase();
+    if (/^\.[a-z0-9]{1,8}$/.test(sourceExt) && !safeBase.toLowerCase().endsWith(sourceExt)) {
+      safeBase = `${safeBase}${sourceExt}`;
+    }
   }
 
-  return normalized.replace(/[^a-zA-Z0-9._-]/g, "_") || fallback;
+  return safeBase;
+}
+
+function inferMimeType(fileName: string): string {
+  const ext = extname(fileName).toLowerCase();
+  if (ext === ".csv") return "text/csv; charset=utf-8";
+  if (ext === ".xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (ext === ".pdf") return "application/pdf";
+  if (ext === ".json") return "application/json; charset=utf-8";
+  if (ext === ".png") return "image/png";
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  return "application/octet-stream";
+}
+
+async function readLocalUploadFile(fileName: string): Promise<Buffer | null> {
+  for (const candidateDir of getCandidateLocalUploadsDirs()) {
+    const rootDir = resolve(candidateDir);
+    const resolvedFile = resolve(rootDir, fileName);
+    if (!resolvedFile.startsWith(`${rootDir}${sep}`)) {
+      continue;
+    }
+
+    try {
+      return await readFile(resolvedFile);
+    } catch {
+      // Try next directory candidate
+    }
+  }
+
+  return null;
+}
+
+async function canPublicDownloadUploadFile(fileName: string): Promise<boolean> {
+  const store = await loadInternalPortalStore();
+  const suffix = `/uploads/${fileName}`;
+
+  const linkedDatasets = store.datasets.filter((dataset) =>
+    dataset.resources.some((resource) => resource.url.trim().endsWith(suffix)),
+  );
+  if (linkedDatasets.length > 0) {
+    return linkedDatasets.some((dataset) => dataset.status === "Published");
+  }
+
+  const linkedPublications = (store.publications ?? []).filter(
+    (pub) => pub.fileUrl?.trim().endsWith(suffix) || pub.imageUrl?.trim().endsWith(suffix),
+  );
+  if (linkedPublications.length > 0) {
+    return linkedPublications.some((pub) => pub.status === "Published");
+  }
+
+  return true;
+}
+
+async function canPublicDownloadCkanPathname(pathname: string): Promise<boolean> {
+  const match = pathname.match(/^\/dataset\/([^/]+)\/resource\//);
+  if (!match?.[1]) {
+    return true;
+  }
+
+  const pkgIdentifier = match[1];
+  const dataset = await getPublicDatasetBySlug(pkgIdentifier, { includePreview: false }).catch(() => null);
+  if (dataset) {
+    return true;
+  }
+
+  const ckanPkg = await getDatasetById(pkgIdentifier).catch(() => null);
+  if (!ckanPkg) {
+    return true;
+  }
+
+  return ckanPkg.status.trim().toLowerCase() === "published";
 }
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const rawUrl = requestUrl.searchParams.get("url");
-  const fileName = sanitizeFilename(requestUrl.searchParams.get("name"));
+  const rawName = requestUrl.searchParams.get("name");
 
   if (!rawUrl) {
     return NextResponse.json(
       { success: false, error: "Parameter 'url' wajib diisi." },
       { status: 400 },
     );
+  }
+
+  const session = await getInternalSessionFromCookieHeader(request.headers.get("cookie"));
+  const localUploadFileName = extractSafeUploadFileName(
+    rawUrl,
+    requestUrl,
+    request.headers.get("host"),
+  );
+
+  if (localUploadFileName) {
+    if (!session) {
+      const allowed = await canPublicDownloadUploadFile(localUploadFileName);
+      if (!allowed) {
+        return NextResponse.json(
+          { success: false, error: "File tidak tersedia atau belum dipublikasikan." },
+          { status: 404 },
+        );
+      }
+    }
+
+    const fileBuffer = await readLocalUploadFile(localUploadFileName);
+    if (fileBuffer) {
+      const fileName = sanitizeFilename(rawName, localUploadFileName);
+      void incrementDatasetMetric({ resourceUrl: `/uploads/${localUploadFileName}` }, "download").catch(() => {});
+
+      return new Response(new Uint8Array(fileBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type": inferMimeType(localUploadFileName),
+          "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+          "Content-Length": String(fileBuffer.length),
+          "Cache-Control": "no-store",
+        },
+      });
+    }
   }
 
   const targetUrl = resolveTargetUrl(rawUrl);
@@ -115,6 +305,18 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   }
+
+  if (!session) {
+    const allowedCkan = await canPublicDownloadCkanPathname(targetUrl.pathname);
+    if (!allowedCkan) {
+      return NextResponse.json(
+        { success: false, error: "File tidak tersedia atau belum dipublikasikan." },
+        { status: 404 },
+      );
+    }
+  }
+
+  const fileName = sanitizeFilename(rawName, targetUrl.pathname);
 
   try {
     const upstream = await fetchWithTimeout(targetUrl.toString(), {
@@ -128,6 +330,11 @@ export async function GET(request: Request) {
         { success: false, error: "File tidak tersedia di sumber resource." },
         { status: upstream.status || 404 },
       );
+    }
+
+    const slugMatch = targetUrl.pathname.match(/^\/dataset\/([^/]+)\/resource\//);
+    if (slugMatch?.[1]) {
+      void incrementDatasetMetric({ slug: slugMatch[1] }, "download").catch(() => {});
     }
 
     const headers = new Headers();

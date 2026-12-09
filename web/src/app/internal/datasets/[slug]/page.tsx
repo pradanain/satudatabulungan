@@ -18,7 +18,6 @@ import { DatasetNotesSection } from "@/components/internal/dataset-notes-section
 import { InternalDatasetDetailTabs } from "@/components/internal/internal-dataset-detail-tabs";
 import { InternalWorkflowActions } from "@/components/internal/internal-workflow-actions";
 import { InternalActivityTimeline } from "@/components/internal/internal-activity-timeline";
-import { cn } from "@/lib/utils/cn";
 
 export const dynamic = "force-dynamic";
 

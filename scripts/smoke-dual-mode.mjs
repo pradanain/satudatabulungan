@@ -11,7 +11,10 @@ const mockPort = Number(process.env.SMOKE_MOCK_PORT ?? 3300);
 const ckanPort = Number(process.env.SMOKE_CKAN_PORT ?? 3301);
 const ckanBaseUrl = process.env.CKAN_BASE_URL ?? "http://localhost:5000";
 const internalAuthUser = process.env.INTERNAL_BASIC_AUTH_USER ?? "admin";
-const internalAuthPassword = process.env.INTERNAL_BASIC_AUTH_PASSWORD ?? "bulungan123";
+const internalAuthPassword =
+  process.env.INTERNAL_BASIC_AUTH_PASSWORD ??
+  process.env.INTERNAL_BOOTSTRAP_PASSWORD ??
+  "bulungan-dev-admin";
 const skipBuild = process.argv.includes("--skip-build");
 const internalAuthHeader = ""; // Removed basic auth
 
@@ -105,6 +108,8 @@ async function runServer(mode, port, runChecks) {
     ...process.env,
     DATA_SOURCE_MODE: mode,
     CKAN_BASE_URL: ckanBaseUrl,
+    INTERNAL_BOOTSTRAP_PASSWORD: internalAuthPassword,
+    LOCAL_STORE_DIR: process.env.LOCAL_STORE_DIR ?? resolve(rootDir, ".local", "smoke-dual-mode"),
   };
 
   const child = spawnNpm(

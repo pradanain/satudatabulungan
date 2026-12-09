@@ -232,6 +232,7 @@ export interface InternalUser {
   permissions: InternalPermission[];
   status: InternalUserStatus;
   mustChangePassword?: boolean;
+  sessionVersion?: number;
   lastLoginAt?: string;
 }
 
@@ -324,6 +325,8 @@ export interface InternalSession {
   organizationId: string;
   organizationName: string;
   mustChangePassword?: boolean;
+  sessionVersion?: number;
+  authSource?: "local" | "ckan";
 }
 
 export interface DatasetDraftInput {

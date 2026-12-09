@@ -16,7 +16,7 @@ jobs:
     env:
       INTERNAL_SESSION_SECRET: quality-gate-session-secret-not-for-production
       INTERNAL_BOOTSTRAP_PASSWORD: quality-gate-bootstrap-password
-      SMOKE_INTERNAL_USERNAME: walidata.dkip
+      SMOKE_INTERNAL_USERNAME: dkip
       CKAN_BASE_URL: http://localhost:5000
       CKAN_CONTAINER_NAME: portal_ckan
 
@@ -84,6 +84,7 @@ jobs:
         working-directory: web
         env:
           DATA_SOURCE_MODE: mock
+          PLAYWRIGHT_CKAN_BASE_URL: http://127.0.0.1:59999
           INTERNAL_BOOTSTRAP_PASSWORD: bulunganbisa
         run: npm run test:security
 

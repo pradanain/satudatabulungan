@@ -61,11 +61,12 @@ export async function POST(request: Request) {
       );
     }
 
-    await updateInternalPassword(session, currentPassword, nextPassword);
+    const { sessionVersion } = await updateInternalPassword(session, currentPassword, nextPassword);
 
     const updatedSession = {
       ...session,
       mustChangePassword: false,
+      sessionVersion,
     };
 
     const response = NextResponse.json({

@@ -67,7 +67,8 @@ function sanitizeFilename(value: string): string {
 }
 
 function csvEscape(value: string): string {
-  const escaped = value.replace(/"/g, "\"\"");
+  const safeValue = /^[=+\-@]/.test(value.trimStart()) || /^[\t\r]/.test(value) ? `'${value}` : value;
+  const escaped = safeValue.replace(/"/g, "\"\"");
   return /[",\n\r]/.test(escaped) ? `"${escaped}"` : escaped;
 }
 

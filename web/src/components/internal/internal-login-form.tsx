@@ -192,7 +192,7 @@ export function InternalLoginForm() {
           ) : null}
 
           <p className="m-0 text-xs leading-relaxed text-[var(--color-muted)]">
-            Lupa password atau membutuhkan akses akun? Hubungi Walidata / Diskominfo Kabupaten Bulungan.
+            Lupa password atau membutuhkan akses akun? Hubungi Walidata / DKIP Kabupaten Bulungan.
           </p>
 
           <Button

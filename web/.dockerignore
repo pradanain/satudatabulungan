@@ -8,3 +8,10 @@ coverage
 .env*
 !.env.example
 README.md
+.local
+tests
+scrape.mjs
+seed.mjs
+screenshot.js
+lint-results.txt
+*.csv

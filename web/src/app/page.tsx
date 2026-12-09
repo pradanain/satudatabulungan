@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { homepageTopics, matchesHomepageTopic } from "@/lib/data/homepage-topics";
 import { getPublicDatasets } from "@/lib/services/dataset-service";
+import { listPublicDatasets } from "@/lib/services/internal-store";
 import { getCombinedInfografisPublications } from "@/lib/services/publication-aggregator-service";
 import { loadKabarDataItems } from "@/lib/services/news-service";
 import type { Dataset } from "@/lib/types/dataset";
@@ -39,7 +40,7 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export const dynamic = "force-dynamic";
-const HOMEPAGE_SOURCE_TIMEOUT_MS = 4_000;
+const HOMEPAGE_SOURCE_TIMEOUT_MS = 6_500;
 
 function logHomepageSourceFallback(source: string, error: unknown) {
   if (error instanceof AsyncTimeoutError) {
@@ -71,9 +72,9 @@ export default async function Home() {
       getPublicDatasets({ sort: "terbaru" }),
       HOMEPAGE_SOURCE_TIMEOUT_MS,
       "Timeout mengambil dataset homepage.",
-    ).catch((error) => {
+    ).catch(async (error) => {
       logHomepageSourceFallback("Dataset", error);
-      return [];
+      return listPublicDatasets({ sort: "terbaru" }).catch(() => []);
     }),
     withTimeout(
       loadKabarDataItems(),

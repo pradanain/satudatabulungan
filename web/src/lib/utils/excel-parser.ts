@@ -377,7 +377,7 @@ export async function parseWorkbookFromBuffer(
   }
 
   if (format === "XLSX") {
-    const ExcelJSModule = await import("exceljs");
+    const ExcelJSModule = await import("exceljs/dist/exceljs.min.js");
     const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
     const workbook = new ExcelJS.Workbook();
     // ExcelJS accepts ArrayBuffer or Node Buffer

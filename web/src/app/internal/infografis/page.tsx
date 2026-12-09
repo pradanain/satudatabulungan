@@ -5,7 +5,12 @@ import { InternalShell } from "@/components/internal/internal-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  ensureLocalDataSyncedToCkan,
+  getMergedInternalPublicationsForType,
+} from "@/lib/services/ckan-local-sync-service";
 import { getCkanPublications, mapPortalDatasetToPublication } from "@/lib/services/ckan-portal-api";
+import { isSameOrgId } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { hasPermission } from "@/lib/utils/internal-auth";
 import { formatCompactNumber } from "@/lib/utils/formatters";
@@ -32,6 +37,8 @@ export default async function InternalInfografisPage({ searchParams }: PageProps
       : "semua";
 
   const session = await requireInternalSession("infografis");
+  ensureLocalDataSyncedToCkan();
+
   let rawInfografis = [] as Awaited<ReturnType<typeof getCkanPublications>>;
   let loadError: string | null = null;
   try {
@@ -39,14 +46,23 @@ export default async function InternalInfografisPage({ searchParams }: PageProps
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Unknown error";
     console.error(`[internal/infografis] gagal memuat publikasi dari CKAN: ${reason}`);
-    loadError = "Data infografis dari CKAN sedang tidak tersedia. Menampilkan data kosong sementara.";
+    loadError =
+      "Backend CKAN sedang tidak aktif. Menampilkan data infografis lokal yang akan otomatis tersinkron ke CKAN saat server CKAN aktif.";
   }
 
-  const allInfografis = rawInfografis.map(mapPortalDatasetToPublication);
+  const allInfografis = await getMergedInternalPublicationsForType(
+    "infographic",
+    rawInfografis.map(mapPortalDatasetToPublication),
+  );
   const allFiltered =
     hasPermission(session, "content.view_all")
       ? allInfografis
-      : allInfografis.filter((pub) => pub.organizationId === session.organizationId || pub.createdByUserId === session.username);
+      : allInfografis.filter(
+          (pub) =>
+            isSameOrgId(pub.organizationId, session.organizationId) ||
+            pub.createdByUserId === session.username ||
+            pub.createdByUserId === session.userId,
+        );
 
   const tabCounts = countByTab(allFiltered);
   const publications = filterByTab(allFiltered, activeTab);

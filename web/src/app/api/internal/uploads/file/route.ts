@@ -2,13 +2,19 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join, parse } from "node:path";
+import { getDatasetById } from "@/lib/services/ckan-portal-api";
+import { isSameOrgId } from "@/lib/services/internal-store";
 import type { ContentType, InternalSession } from "@/lib/types/internal";
+import { hasPermission } from "@/lib/utils/internal-auth";
 import { getInternalSessionFromCookieHeader } from "@/lib/utils/internal-auth-server";
 import {
+  canManageContentType,
   canUploadContentFile,
   canUploadDatasetFile,
   isInternalContentType,
 } from "@/lib/utils/internal-content-permissions";
+import { resolveLocalUploadsDir } from "@/lib/utils/local-store-path";
+import { resolveCkanOwnerOrgId } from "@/lib/utils/resolve-ckan-owner-org";
 
 export const dynamic = "force-dynamic";
 
@@ -245,6 +251,43 @@ export async function POST(request: Request) {
     const apiKey = getCkanApiKey();
     const ckanUrl = getCkanBaseUrl();
 
+    if (packageId) {
+      if (!/^[a-zA-Z0-9_-]{2,120}$/.test(packageId)) {
+        return NextResponse.json(
+          { success: false, error: "Format packageId tidak valid." },
+          { status: 400 },
+        );
+      }
+
+      const canManageTargetCategory =
+        uploadCategory === "dataset"
+          ? hasPermission(session, "dataset.view_all")
+          : canManageContentType(session, uploadCategory);
+
+      if (!canManageTargetCategory) {
+        const targetPackage = await getDatasetById(packageId);
+        if (!targetPackage) {
+          return NextResponse.json(
+            { success: false, error: "Paket tujuan tidak ditemukan." },
+            { status: 404 },
+          );
+        }
+
+        const sessionCkanOrgId = await resolveCkanOwnerOrgId(session.organizationId).catch(() => "");
+        const isOwnedBySessionOrg =
+          targetPackage.organizationId === session.organizationId ||
+          (Boolean(sessionCkanOrgId) && targetPackage.organizationId === sessionCkanOrgId) ||
+          isSameOrgId(targetPackage.organizationName, session.organizationName);
+
+        if (!isOwnedBySessionOrg) {
+          return NextResponse.json(
+            { success: false, error: "Anda tidak memiliki izin mengunggah berkas ke paket milik OPD lain." },
+            { status: 403 },
+          );
+        }
+      }
+    }
+
     if (apiKey && packageId) {
       try {
         const mimeType = ext === "pdf" ? "application/pdf"
@@ -299,8 +342,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // ── Strategy 2: Fallback — save to local /public/uploads ─────────────────
-    const uploadsDir = join(process.cwd(), "public", "uploads");
+    // ── Strategy 2: Fallback — save to local uploads directory ───────────────
+    const uploadsDir = resolveLocalUploadsDir();
     await mkdir(uploadsDir, { recursive: true });
     await writeFile(join(uploadsDir, safeFileName), fileBuffer);
 

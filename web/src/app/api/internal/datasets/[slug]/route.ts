@@ -4,7 +4,7 @@ import { updateInternalDataset, getInternalDatasetBySlug, deleteInternalDataset 
 import { inferInternalApiErrorStatus } from "@/lib/utils/internal-api-response";
 import { sanitizeStoredText } from "@/lib/utils/input-sanitizer";
 import { getInternalSessionFromCookieHeader } from "@/lib/utils/internal-auth-server";
-import { validateResourceUrl } from "@/lib/utils/resource-url";
+import { sanitizeDatasetResourcesAndPreview, validateResourceUrl } from "@/lib/utils/resource-url";
 import { hasPermission } from "@/lib/utils/internal-auth";
 
 type DatasetUpdatePayload = {
@@ -96,6 +96,8 @@ export async function PATCH(
       throw new Error("Field 'tags' wajib diisi minimal satu kata kunci.");
     }
 
+    const sanitizedAssets = sanitizeDatasetResourcesAndPreview(payload.resources, payload.preview);
+
     const result = await updateInternalDataset(
       slug,
       {
@@ -113,8 +115,8 @@ export async function PATCH(
         resourceUrl,
         tags,
         reviewSummary: sanitizeStoredText(payload.reviewSummary?.trim() ?? "") || undefined,
-        preview: payload.preview,
-        resources: payload.resources,
+        preview: sanitizedAssets.preview,
+        resources: sanitizedAssets.resources,
         unit,
       },
       session,

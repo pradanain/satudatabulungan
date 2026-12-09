@@ -713,7 +713,7 @@ async function fetchFromCkan(): Promise<FetchResult> {
     const pkg = await fetchCkanAction<CkanPackage>("package_show", `id=${encodeURIComponent(packageHint)}`);
     packages.push(pkg);
   } else {
-    const search = await fetchCkanAction<CkanPackageSearchResult>("package_search", "q=infografis&rows=50&start=0");
+    const search = await fetchCkanAction<CkanPackageSearchResult>("package_search", "q=infografis&rows=200&start=0");
     packages.push(...search.results);
   }
 
@@ -721,8 +721,8 @@ async function fetchFromCkan(): Promise<FetchResult> {
 
   for (const pkg of packages) {
     const packageTitle = normalizeText(pkg.title ?? pkg.name ?? "Infografis");
-    const packagePostUrl = parseCkanExtra(pkg, ["postUrl", "post_url", "source_url"]) ?? pkg.url ?? "";
-    const packageImageUrl = parseCkanExtra(pkg, ["imageUrl", "image_url", "thumbnail"]);
+    const packagePostUrl = parseCkanExtra(pkg, ["postUrl", "post_url", "file_url", "source_url"]) ?? pkg.url ?? "";
+    const packageImageUrl = parseCkanExtra(pkg, ["imageUrl", "image_url", "thumbnail_url", "thumbnail"]);
 
     if (packagePostUrl && packageImageUrl) {
       rawItems.push({
@@ -732,7 +732,9 @@ async function fetchFromCkan(): Promise<FetchResult> {
         title: packageTitle,
         postUrl: packagePostUrl,
         imageUrl: packageImageUrl,
-        publishedDate: parseDateToIso(parseCkanExtra(pkg, ["publishedDate", "published_date"])),
+        publishedDate: parseDateToIso(
+          parseCkanExtra(pkg, ["published_at", "publishedDate", "published_date", "published_date_text"]),
+        ),
         publishedDateText: parseCkanExtra(pkg, ["publishedDateText", "published_date_text"]),
         alt: parseCkanExtra(pkg, ["alt"]),
       });
@@ -794,6 +796,8 @@ function fetchFromStaticJson(): FetchResult {
     const candidates = [
       join(/* turbopackIgnore: true */ process.cwd(), "infografis.json"),
       join(/* turbopackIgnore: true */ process.cwd(), "public", "infografis.json"),
+      join(/* turbopackIgnore: true */ process.cwd(), "..", "infografis.json"),
+      join(/* turbopackIgnore: true */ process.cwd(), "web", "infografis.json"),
     ];
 
     let raw: string | null = null;

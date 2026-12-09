@@ -7,7 +7,7 @@ import type {
 
 export interface DatasetAdapter {
   listDatasets(filters?: DatasetFilters): Promise<Dataset[]>;
-  getDatasetBySlug(slug: string): Promise<Dataset | null>;
+  getDatasetBySlug(slug: string, options?: { includePreview?: boolean }): Promise<Dataset | null>;
   getFilterOptions(): Promise<DatasetFilterOptions>;
   getPortalStats(): Promise<PortalStats>;
 }

@@ -126,7 +126,7 @@ Langkah operasional:
 4. Salin env contoh dan jalankan dengan Docker Compose.
 
 ```bash
-docker compose --env-file deploy/env/portal.deploy.env -f deploy/docker/docker-compose.portal.yml up -d
+docker compose --env-file services/deploy/env/portal.deploy.env -f services/deploy/docker/docker-compose.portal.yml up -d
 ```
 
 ## Scripts

@@ -1,9 +1,9 @@
 /**
  * Generator template Excel standar Satu Data Bulungan (.xlsx)
- * Berjalan di sisi browser menggunakan dynamic import("exceljs").
+ * Berjalan di sisi browser menggunakan dynamic import("exceljs/dist/exceljs.min.js").
  */
 export async function downloadStandardExcelTemplate(): Promise<void> {
-  const ExcelJSModule = await import("exceljs");
+  const ExcelJSModule = await import("exceljs/dist/exceljs.min.js");
   const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Portal Satu Data Kabupaten Bulungan";

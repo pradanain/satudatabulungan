@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
 import { NextResponse } from "next/server";
 import { walidataTargets } from "@/lib/data/layanan-data";
-import { resolveLocalStorePath } from "@/lib/utils/local-store-path";
+import { appendPublicDataRequest } from "@/lib/services/data-request-service";
+import { pushPublicDataRequestNotification } from "@/lib/services/internal-store";
 import { BoundedRateLimiter, extractClientIp } from "@/lib/utils/rate-limit";
 
 type DataRequestPayload = {
@@ -32,10 +31,6 @@ const dataRequestLimiter = new BoundedRateLimiter({
   maxEntries: 2000,
 });
 
-function getStorePath(): string {
-  return resolveLocalStorePath("public-data-requests.jsonl", "public-data-requests");
-}
-
 function cleanText(value: unknown): string {
   if (typeof value !== "string") {
     return "";
@@ -52,9 +47,7 @@ function validateEmail(value: string): boolean {
 }
 
 function getRateLimitKey(request: Request): string {
-  const ip = extractClientIp(request);
-  const userAgent = request.headers.get("user-agent") ?? "unknown-agent";
-  return `${ip}:${userAgent.slice(0, 100)}`;
+  return extractClientIp(request);
 }
 
 function checkRateLimit(request: Request): { limited: boolean; retryAfterSec?: number } {
@@ -245,9 +238,13 @@ export async function POST(request: Request) {
   };
 
   try {
-    const storePath = getStorePath();
-    await mkdir(dirname(storePath), { recursive: true });
-    await appendFile(storePath, `${JSON.stringify(record)}\n`, "utf8");
+    await appendPublicDataRequest(record);
+    await pushPublicDataRequestNotification({
+      ticketId,
+      requesterName: record.requesterName,
+      requesterInstitution: record.requesterInstitution,
+      targetLabel: target.label,
+    }).catch(() => {});
   } catch {
     return NextResponse.json(
       {

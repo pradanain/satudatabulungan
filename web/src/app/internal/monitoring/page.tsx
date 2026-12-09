@@ -1,14 +1,25 @@
 import { InternalPageHeader } from "@/components/internal/internal-page-header";
 import { InternalShell } from "@/components/internal/internal-shell";
+import { listPublicDataRequests } from "@/lib/services/data-request-service";
 import { getScopedAuditLogs, getScopedDatasets, loadInternalPortalStore } from "@/lib/services/internal-store";
 import { requireInternalSession } from "@/lib/utils/internal-auth-server";
 import { MonitoringTabs } from "./monitoring-tabs";
 
 export const dynamic = "force-dynamic";
 
-export default async function InternalMonitoringPage() {
+export default async function InternalMonitoringPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string }>;
+}) {
   const session = await requireInternalSession("monitoring");
-  const store = await loadInternalPortalStore();
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const canManageDataRequests =
+    session.role === "admin" || session.role === "walidata" || session.role === "sekretariat";
+  const [store, dataRequests] = await Promise.all([
+    loadInternalPortalStore(),
+    canManageDataRequests ? listPublicDataRequests() : Promise.resolve([]),
+  ]);
   const datasets = getScopedDatasets(store, session);
   const auditLogs = getScopedAuditLogs(store, session);
 
@@ -65,6 +76,9 @@ export default async function InternalMonitoringPage() {
         auditLogs={auditLogs}
         unresolvedNotes={unresolvedNotes}
         totalDatasets={datasets.length}
+        dataRequests={dataRequests}
+        canManageDataRequests={canManageDataRequests}
+        initialTab={resolvedSearchParams?.tab}
       />
     </InternalShell>
   );

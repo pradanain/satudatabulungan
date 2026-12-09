@@ -27,7 +27,10 @@ export function getProjectRoot(cwd = process.cwd()): string {
 }
 
 export function resolveLocalStorePath(filename: string, contextLabel?: string): string {
-  const path = resolve(getProjectRoot(), ".local", filename);
+  const configuredStoreDir = process.env.LOCAL_STORE_DIR?.trim();
+  const path = configuredStoreDir
+    ? resolve(configuredStoreDir, filename)
+    : resolve(getProjectRoot(), ".local", filename);
   const logKey = `${contextLabel ?? "local-store"}:${path}`;
 
   if (!loggedPaths.has(logKey)) {
@@ -36,4 +39,28 @@ export function resolveLocalStorePath(filename: string, contextLabel?: string): 
   }
 
   return path;
+}
+
+export function resolveLocalUploadsDir(cwd = process.cwd()): string {
+  const configuredUploadsDir = process.env.LOCAL_UPLOADS_DIR?.trim();
+  if (configuredUploadsDir) {
+    return resolve(configuredUploadsDir);
+  }
+
+  if (basename(cwd).toLowerCase() === "web" || existsSync(resolve(cwd, "public"))) {
+    return resolve(cwd, "public", "uploads");
+  }
+
+  return resolve(getProjectRoot(cwd), "web", "public", "uploads");
+}
+
+export function getCandidateLocalUploadsDirs(cwd = process.cwd()): string[] {
+  const candidates = [
+    resolveLocalUploadsDir(cwd),
+    resolve(cwd, "public", "uploads"),
+    resolve(getProjectRoot(cwd), "web", "public", "uploads"),
+    resolve(getProjectRoot(cwd), "public", "uploads"),
+  ];
+
+  return [...new Set(candidates)];
 }
