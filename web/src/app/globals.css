@@ -261,3 +261,48 @@
     width: min(calc(100% - 48px), var(--portal-max-width));
   }
 }
+
+/* Hilangkan kotak fokus hitam saat mengklik polygon/layer interaktif di Leaflet */
+.leaflet-container .leaflet-interactive:focus {
+  outline: none;
+}
+
+/* Badge angka nilai indikator langsung di atas wilayah peta choropleth */
+.choropleth-value-marker {
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+.choropleth-value-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(30, 58, 138, 0.25);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+  color: #1e293b;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.choropleth-value-pill-name {
+  font-size: 9px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -869,23 +869,46 @@ export function DatasetDetailClient({
             />
           </div>
           <div className="border-t border-[#f0f2f5] bg-[#fcfdfe] px-5 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="m-0 text-[11px] text-[#6b7280]">
-                Peta choropleth berbasis GeoJSON polygon asli batas kecamatan Kabupaten Bulungan.
-                <span className="ml-1 font-medium text-[#374151]">Warna lebih gelap = nilai lebih tinggi.</span>
-              </p>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-[#9ca3af]">Rendah</span>
-                <div className="flex h-3 w-24 overflow-hidden rounded-full border border-[#e2e8f3]">
-                  <div className="flex-1 bg-[#dbeafe]" />
-                  <div className="flex-1 bg-[#93c5fd]" />
-                  <div className="flex-1 bg-[#3b82f6]" />
-                  <div className="flex-1 bg-[#1d4ed8]" />
-                  <div className="flex-1 bg-[#1e3a8a]" />
+            {(() => {
+              const mapValues = [...valuesByRegion.values()]
+                .map((d) => d.value)
+                .filter((v) => isFinite(v));
+              const hasValues = mapValues.length > 0;
+              const mapMin = hasValues ? Math.min(...mapValues) : 0;
+              const mapMax = hasValues ? Math.max(...mapValues) : 0;
+
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="m-0 text-[11px] text-[#6b7280]">
+                    Peta choropleth berbasis GeoJSON polygon asli batas kecamatan Kabupaten Bulungan.
+                    <span className="ml-1 font-medium text-[#374151]">
+                      Warna lebih gelap = nilai lebih tinggi. Klik wilayah untuk melihat detail.
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-block h-3 w-3 rounded-sm border border-[#cbd5e1] bg-[#e2e8f0]" />
+                      <span className="text-[11px] text-[#6b7280]">Tidak ada data</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium text-[#475569]">
+                        {hasValues ? formatNumber(mapMin) : "Rendah"}
+                      </span>
+                      <div className="flex h-3 w-24 overflow-hidden rounded-full border border-[#e2e8f3]">
+                        <div className="flex-1 bg-[#dbeafe]" />
+                        <div className="flex-1 bg-[#93c5fd]" />
+                        <div className="flex-1 bg-[#3b82f6]" />
+                        <div className="flex-1 bg-[#1d4ed8]" />
+                        <div className="flex-1 bg-[#1e3a8a]" />
+                      </div>
+                      <span className="text-[11px] font-medium text-[#475569]">
+                        {hasValues ? formatNumber(mapMax) : "Tinggi"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-[11px] text-[#9ca3af]">Tinggi</span>
-              </div>
-            </div>
+              );
+            })()}
           </div>
         </Card>
       ) : (

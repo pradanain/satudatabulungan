@@ -451,6 +451,14 @@ export function aggregateByRegion(
 
 // ─── Choropleth Color Scale ────────────────────────────────────────────────────
 
+export const CHOROPLETH_STOPS = [
+  "#dbeafe", // 0%
+  "#93c5fd", // 25%
+  "#3b82f6", // 50%
+  "#1d4ed8", // 75%
+  "#1e3a8a", // 100%
+] as const;
+
 export function getChoroplethColor(
   value: number | undefined,
   min: number,
@@ -459,15 +467,7 @@ export function getChoroplethColor(
   if (value === undefined || !isFinite(value) || max === min) return "#cbd5e1";
 
   const ratio = Math.max(0, Math.min(1, (value - min) / (max - min)));
-
-  // Skema warna biru: sangat terang → sangat gelap
-  const stops = [
-    "#dbeafe", // 0%
-    "#93c5fd", // 25%
-    "#3b82f6", // 50%
-    "#1d4ed8", // 75%
-    "#1e3a8a", // 100%
-  ];
+  const stops = CHOROPLETH_STOPS;
 
   const idx = ratio * (stops.length - 1);
   const lo = Math.floor(idx);
@@ -489,4 +489,39 @@ export function getChoroplethColor(
   const b = Math.round(b1 + (b2 - b1) * t);
 
   return `rgb(${r},${g},${b})`;
+}
+
+/** Skala warna kuantil (5 kelas) agar perbedaan wilayah tetap terlihat pada data yang timpang */
+export function getQuantileChoroplethColor(
+  value: number | undefined,
+  sortedValues: number[],
+): string {
+  if (value === undefined || !isFinite(value) || sortedValues.length === 0) {
+    return "#cbd5e1";
+  }
+
+  const min = sortedValues[0];
+  const max = sortedValues[sortedValues.length - 1];
+  if (min === max) return "#cbd5e1";
+
+  const distinctCount = new Set(sortedValues).size;
+  if (distinctCount < 3) {
+    return getChoroplethColor(value, min, max);
+  }
+
+  // Hitung peringkat persentil rata-rata untuk nilai yang sama (ties)
+  let lessCount = 0;
+  let equalCount = 0;
+  for (const v of sortedValues) {
+    if (v < value) lessCount++;
+    else if (v === value) equalCount++;
+  }
+
+  const rank = lessCount + Math.max(0, equalCount - 1) * 0.5;
+  const pct = sortedValues.length > 1 ? rank / (sortedValues.length - 1) : 0;
+  const bucket = Math.min(
+    CHOROPLETH_STOPS.length - 1,
+    Math.floor(pct * CHOROPLETH_STOPS.length),
+  );
+  return CHOROPLETH_STOPS[bucket];
 }
