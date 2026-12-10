@@ -19,7 +19,8 @@ interface ConfirmationDialogProps {
   onConfirm: () => void;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: "default" | "destructive";
+  variant?: "default" | "destructive" | "info";
+  icon?: React.ReactNode;
 }
 
 export function ConfirmationDialog({
@@ -31,17 +32,23 @@ export function ConfirmationDialog({
   confirmLabel = "Konfirmasi",
   cancelLabel = "Batal",
   variant = "default",
+  icon,
 }: ConfirmationDialogProps) {
+  const iconWrapClass =
+    variant === "destructive"
+      ? "bg-rose-50 text-rose-600"
+      : variant === "info"
+        ? "bg-blue-50 text-blue-600"
+        : "bg-amber-50 text-amber-600";
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-md rounded-[28px] p-6">
         <AlertDialogHeader className="flex flex-col items-center gap-3 text-center">
           <div
-            className={`flex size-14 items-center justify-center rounded-2xl ${
-              variant === "destructive" ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-amber-600"
-            }`}
+            className={`flex size-14 items-center justify-center rounded-2xl ${iconWrapClass}`}
           >
-            <AlertTriangle className="size-7" />
+            {icon ?? <AlertTriangle className="size-7" />}
           </div>
           <div className="space-y-1.5 text-center">
             <AlertDialogTitle className="text-xl font-bold text-[#2d2826]">

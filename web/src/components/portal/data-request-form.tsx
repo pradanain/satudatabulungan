@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
+import { useToast } from "@/components/ui/toast-popup";
 import { Loader2, Send } from "lucide-react";
 import { dataFormatOptions, requestPurposeOptions } from "@/lib/data/layanan-data";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ export function DataRequestForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionState, setSubmissionState] = useState<SubmissionState | null>(null);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
+  const { toast } = useToast();
 
   const handleAgeChange = (value: string) => {
     // Only allow digits
@@ -100,6 +102,7 @@ export function DataRequestForm() {
       setShowConfirmSubmit(true);
     } else {
       event.currentTarget.reportValidity();
+      toast.warning("Mohon lengkapi seluruh kolom wajib sebelum mengirim permintaan.");
     }
   }
 
@@ -127,26 +130,32 @@ export function DataRequestForm() {
       };
 
       if (!response.ok || payload.success !== true) {
+        const msg = payload.message ?? "Permintaan gagal diproses. Silakan coba lagi.";
         setSubmissionState({
           ok: false,
-          message: payload.message ?? "Permintaan gagal diproses. Silakan coba lagi.",
+          message: msg,
         });
+        toast.error(msg);
         return;
       }
 
+      const successMsg = payload.message ?? "Permintaan data berhasil dikirim.";
       setSubmissionState({
         ok: true,
-        message: payload.message ?? "Permintaan data berhasil dikirim.",
+        message: successMsg,
         ticketId: payload.ticketId,
         targetLabel: payload.targetLabel,
         targetEmail: payload.targetEmail,
       });
+      toast.success(successMsg);
       setForm(initialState);
     } catch {
+      const errMsg = "Terjadi kendala jaringan saat mengirim permintaan. Silakan coba beberapa saat lagi.";
       setSubmissionState({
         ok: false,
-        message: "Terjadi kendala jaringan saat mengirim permintaan. Silakan coba beberapa saat lagi.",
+        message: errMsg,
       });
+      toast.error(errMsg);
     } finally {
       setIsSubmitting(false);
     }

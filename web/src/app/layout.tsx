@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Sora } from "next/font/google";
 import "./globals.css";
+import { ToastProvider } from "@/components/ui/toast-popup";
 import { TAB_TITLE_SUFFIX, getMetadataBase } from "@/lib/utils/metadata";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -50,7 +51,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${plusJakartaSans.variable} ${sora.variable}`}>
       <body className="antialiased" style={{ margin: 0, padding: 0 }}>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

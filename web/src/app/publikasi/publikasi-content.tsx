@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -18,6 +19,8 @@ import {
 import { SectionHeading } from "@/components/portal/section-heading";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useToast } from "@/components/ui/toast-popup";
+import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { PortalHeroCard } from "@/components/portal/portal-hero-card";
 import { NewsDisplayControls } from "@/components/portal/news-display-controls";
 import { NewsPaginationControls } from "@/components/portal/news-pagination-controls";
@@ -175,6 +178,8 @@ function PublicationNewsCard({ item }: { item: PortalNewsItem }) {
 }
 
 function PublicationCatalogCard({ item, view }: { item: PublicationCatalogItem; view: PublicationView }) {
+  const [confirmDownloadOpen, setConfirmDownloadOpen] = useState(false);
+  const { toast } = useToast();
   const isInfografis = view === "infografis";
   const isBukuDigital = view === "buku-digital";
   const isRegulasi = view === "regulasi";
@@ -259,17 +264,16 @@ function PublicationCatalogCard({ item, view }: { item: PublicationCatalogItem; 
                 </Link>
               </Button>
               {item.downloadHref && !isInfografis ? (
-                <Button asChild variant="secondary" size="sm" className="h-9 w-9 rounded-lg p-0">
-                  <a
-                    href={item.downloadHref}
-                    download
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={downloadLabel}
-                    title={downloadLabel}
-                  >
-                    <Download className="size-4" />
-                  </a>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="h-9 w-9 rounded-lg p-0"
+                  aria-label={downloadLabel}
+                  title={downloadLabel}
+                  onClick={() => setConfirmDownloadOpen(true)}
+                >
+                  <Download className="size-4" />
                 </Button>
               ) : null}
             </div>
@@ -287,6 +291,38 @@ function PublicationCatalogCard({ item, view }: { item: PublicationCatalogItem; 
           )}
         </div>
       </div>
+
+      {item.downloadHref && !isInfografis ? (
+        <ConfirmationDialog
+          open={confirmDownloadOpen}
+          onOpenChange={setConfirmDownloadOpen}
+          variant="info"
+          icon={<Download className="size-7" />}
+          title="Konfirmasi Unduh Dokumen"
+          description={
+            <>
+              Anda akan mengunduh dokumen{" "}
+              <span className="font-semibold text-[#2d2826]">{item.title}</span>.
+              Lanjutkan pengunduhan?
+            </>
+          }
+          confirmLabel="Unduh Dokumen"
+          cancelLabel="Batal"
+          onConfirm={() => {
+            setConfirmDownloadOpen(false);
+            if (!item.downloadHref) return;
+            const link = document.createElement("a");
+            link.href = item.downloadHref;
+            link.download = "";
+            link.target = "_blank";
+            link.rel = "noreferrer";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            toast.success(`Mulai mengunduh "${item.title}".`);
+          }}
+        />
+      ) : null}
     </Card>
   );
 }

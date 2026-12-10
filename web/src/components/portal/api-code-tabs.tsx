@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Terminal } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast-popup";
 
 type CodeExample = {
   lang: string;
@@ -19,13 +20,19 @@ interface ApiCodeTabsProps {
 export function ApiCodeTabs({ examples, className }: ApiCodeTabsProps) {
   const [activeTab, setActiveTab] = useState(examples[0].lang);
   const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
 
   const activeExample = examples.find((ex) => ex.lang === activeTab) || examples[0];
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(activeExample.code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(activeExample.code);
+      setCopied(true);
+      toast.success(`Contoh kode ${activeExample.label} berhasil disalin.`);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin contoh kode.");
+    }
   };
 
   return (

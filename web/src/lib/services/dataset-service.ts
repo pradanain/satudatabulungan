@@ -160,6 +160,22 @@ export function normalizePositiveInteger(
   return fallback;
 }
 
+function sortMergedDatasets(datasets: Dataset[], sort: DatasetSort = "terbaru"): Dataset[] {
+  if (sort === "az") {
+    return [...datasets].sort((a, b) => a.title.localeCompare(b.title, "id-ID"));
+  }
+
+  if (sort === "populer") {
+    return [...datasets].sort((a, b) => b.popularityScore - a.popularityScore);
+  }
+
+  return [...datasets].sort((a, b) => {
+    const timeA = Date.parse(a.lastUpdated);
+    const timeB = Date.parse(b.lastUpdated);
+    return (Number.isFinite(timeB) ? timeB : 0) - (Number.isFinite(timeA) ? timeA : 0);
+  });
+}
+
 export async function getDatasets(filters?: DatasetFilters): Promise<Dataset[]> {
   ensureLocalDataSyncedToCkan();
   const adapter = getAdapter();
@@ -190,7 +206,8 @@ export async function getDatasets(filters?: DatasetFilters): Promise<Dataset[]> 
     }
   }
 
-  return datasets.map(normalizeDatasetOrganization);
+  const normalized = datasets.map(normalizeDatasetOrganization);
+  return sortMergedDatasets(normalized, filters?.sort ?? "terbaru");
 }
 
 export async function getDatasetBySlug(

@@ -7,6 +7,8 @@ import { formatIndonesianDate } from "@/lib/utils/formatters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useToast } from "@/components/ui/toast-popup";
+import { ConfirmationDialog } from "@/components/portal/confirmation-dialog";
 import { SectionHeading } from "@/components/portal/section-heading";
 import { hasUsableResourceUrl } from "@/lib/utils/resource-links";
 
@@ -33,19 +35,47 @@ function isDownloadableResource(resource: DatasetResource): boolean {
 
 export function ResourceList({ resources }: ResourceListProps) {
   const [copiedResourceId, setCopiedResourceId] = useState<string | null>(null);
+  const [pendingDownload, setPendingDownload] = useState<DatasetResource | null>(null);
+  const { toast } = useToast();
+
+  // Sembunyikan resource akses API internal pada detail dataset untuk sementara
+  const visibleResources = resources.filter((resource) => resource.format !== "API");
+
+  if (visibleResources.length === 0) {
+    return null;
+  }
 
   async function copyApiLink(resource: DatasetResource) {
     if (!hasUsableResourceUrl(resource.url)) {
+      toast.warning("Tautan API belum tersedia untuk berkas ini.");
       return;
     }
 
     try {
       await navigator.clipboard.writeText(resource.url);
       setCopiedResourceId(resource.id);
+      toast.success("Tautan API berhasil disalin ke papan klip.");
       window.setTimeout(() => setCopiedResourceId((current) => (current === resource.id ? null : current)), 1800);
     } catch {
       setCopiedResourceId(null);
+      toast.error("Gagal menyalin tautan API ke papan klip.");
     }
+  }
+
+  function handleConfirmDownload() {
+    if (!pendingDownload) return;
+    const resource = pendingDownload;
+    setPendingDownload(null);
+
+    const downloadUrl = `/api/resources/download?url=${encodeURIComponent(resource.url)}&name=${encodeURIComponent(resource.name)}`;
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = resource.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    toast.success(`Mulai mengunduh "${resource.name}" (${resource.format}).`);
   }
 
   return (
@@ -59,7 +89,7 @@ export function ResourceList({ resources }: ResourceListProps) {
         />
 
         <div className="mt-5 grid gap-3">
-          {resources.map((resource) => {
+          {visibleResources.map((resource) => {
             const isApi = isApiResource(resource);
             const isDownloadable = isDownloadableResource(resource);
             const isCopied = copiedResourceId === resource.id;
@@ -113,14 +143,16 @@ export function ResourceList({ resources }: ResourceListProps) {
                     ) : null}
 
                     {hasUrl && isDownloadable ? (
-                      <Button asChild variant="secondary" size="sm" className="h-9 w-9 rounded-lg p-0">
-                        <a
-                          href={`/api/resources/download?url=${encodeURIComponent(resource.url)}&name=${encodeURIComponent(resource.name)}`}
-                          title="Unduh berkas"
-                          aria-label={`Unduh berkas ${resource.name}`}
-                        >
-                          <Download className="size-4" />
-                        </a>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="h-9 w-9 rounded-lg p-0"
+                        title="Unduh berkas"
+                        aria-label={`Unduh berkas ${resource.name}`}
+                        onClick={() => setPendingDownload(resource)}
+                      >
+                        <Download className="size-4" />
                       </Button>
                     ) : null}
 
@@ -132,6 +164,7 @@ export function ResourceList({ resources }: ResourceListProps) {
                           rel="noreferrer"
                           title="Buka tautan"
                           aria-label="Buka tautan"
+                          onClick={() => toast.info(`Membuka tautan "${resource.name}" di tab baru.`)}
                         >
                           <ExternalLink className="size-4" />
                         </a>
@@ -157,6 +190,30 @@ export function ResourceList({ resources }: ResourceListProps) {
           })}
         </div>
       </Card>
+
+      <ConfirmationDialog
+        open={pendingDownload !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDownload(null);
+        }}
+        variant="info"
+        icon={<Download className="size-7" />}
+        title="Konfirmasi Unduh Berkas"
+        description={
+          pendingDownload ? (
+            <>
+              Anda akan mengunduh berkas{" "}
+              <span className="font-semibold text-[#2d2826]">{pendingDownload.name}</span>{" "}
+              ({pendingDownload.format} &bull; {pendingDownload.sizeLabel}). Lanjutkan pengunduhan?
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmLabel="Unduh Sekarang"
+        cancelLabel="Batal"
+        onConfirm={handleConfirmDownload}
+      />
     </section>
   );
 }
