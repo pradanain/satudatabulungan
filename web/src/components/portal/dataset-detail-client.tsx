@@ -28,6 +28,7 @@ import {
   formatMetricLabel,
   formatNumber,
   isBulunganDistrictName,
+  isIndexColumnKey,
   isYearColumnKey,
   parseNumericValue,
 } from "@/lib/utils/dataset-schema";
@@ -175,12 +176,18 @@ function DynamicTable({
           if (key === "area") key = "wilayah";
           else if (key === "male") key = "laki_laki";
           else if (key === "female") key = "perempuan";
-          return key;
+          return { key, label: col.label };
         })
-        .filter((key) => {
+        .filter((item) => {
           if (!data.length) return false;
-          return key in data[0];
-        });
+          return item.key in data[0];
+        })
+        .filter((item, _idx, arr) => {
+          // Sembunyikan kolom nomor urut (NO / NOMOR / URUT) agar fokus ke data utama
+          if (arr.length <= 2) return true;
+          return !isIndexColumnKey(item.key, item.label);
+        })
+        .map((item) => item.key);
       // Jika metadata kolom tersedia, pertahankan urutan persis dari sumber.
       return keys;
     }
@@ -522,7 +529,10 @@ function DynamicTable({
                 </>
               ) : (
                 <tr>
-                  {allColumns.map((col, idx) => (
+                  {allColumns.map((col, idx) => {
+                    const isYearCol = isYearColumnKey(col, columnLabels.get(col) || col);
+                    const alignRight = isNumericCol(col) && !isYearCol;
+                    return (
                     <th
                       key={col}
                       scope="col"
@@ -533,12 +543,12 @@ function DynamicTable({
                             : "descending"
                           : "none"
                       }
-                      className={`group select-none border-b border-[#e2e8f3] bg-[#f5f8ff] p-0 text-xs font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${isNumericCol(col) ? "text-right" : "text-left"} ${idx === 0 ? "sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
+                      className={`group select-none border-b border-[#e2e8f3] bg-[#f5f8ff] p-0 text-xs font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${alignRight ? "text-right" : "text-left"} ${idx === 0 ? "sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
                     >
                       <button
                         type="button"
                         onClick={() => handleSort(col)}
-                        className={`flex w-full items-center gap-1.5 px-4 py-2.5 uppercase tracking-wider ${isNumericCol(col) ? "justify-end" : "justify-start"}`}
+                        className={`flex w-full items-center gap-1.5 px-4 py-2.5 uppercase tracking-wider ${alignRight ? "justify-end" : "justify-start"}`}
                       >
                         <span>{columnLabels.get(col) || formatMetricLabel(col)}</span>
                         {sortColumn === col ? (
@@ -552,7 +562,8 @@ function DynamicTable({
                         )}
                       </button>
                     </th>
-                  ))}
+                    );
+                  })}
                 </tr>
               )}
             </thead>
@@ -589,7 +600,7 @@ function DynamicTable({
                       return (
                         <td
                           key={col}
-                          className={`border-b border-[#eef0f5] px-4 py-2.5 ${isNum ? "text-right tabular-nums" : "text-left"} ${
+                          className={`border-b border-[#eef0f5] px-4 py-2.5 ${isNum && !isYearCol ? "text-right tabular-nums" : "text-left"} ${
                             colIdx === 0
                               ? `sticky left-0 z-10 font-medium text-[#1e2f52] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${
                                   i % 2 === 0 ? "bg-white" : "bg-[#fafbff]"
@@ -701,7 +712,21 @@ export function DatasetDetailClient({
     () => splitDataAndSourceNotes(previewRowsToRecords(preview)),
     [preview],
   );
-  const schema = useMemo(() => detectDatasetSchema(data), [data]);
+  const columnLabelRecord = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const col of preview.columns ?? []) {
+      let mappedKey = col.key;
+      if (mappedKey === "area") mappedKey = "wilayah";
+      else if (mappedKey === "male") mappedKey = "laki_laki";
+      else if (mappedKey === "female") mappedKey = "perempuan";
+      map[mappedKey] = col.label;
+    }
+    return map;
+  }, [preview.columns]);
+  const schema = useMemo(
+    () => detectDatasetSchema(data, columnLabelRecord),
+    [data, columnLabelRecord],
+  );
   const availableMetrics = useMemo(
     () => extractAvailableMetrics(data, schema),
     [data, schema],
@@ -775,7 +800,13 @@ export function DatasetDetailClient({
   const showPeriodFilter = availablePeriods.length > 0;
   const showAggFilter = availablePeriods.length > 1;
 
-  const activeMetricColInfo = preview.columns?.find((c) => c.key === selectedMetric);
+  const activeMetricColInfo = preview.columns?.find((c) => {
+    let k = c.key;
+    if (k === "area") k = "wilayah";
+    else if (k === "male") k = "laki_laki";
+    else if (k === "female") k = "perempuan";
+    return k === selectedMetric;
+  });
   const activeMetricLabel = activeMetricColInfo 
     ? cleanColumnLabel(activeMetricColInfo.label) 
     : formatMetricLabel(selectedMetric);
@@ -899,6 +930,11 @@ export function DatasetDetailClient({
         schema={schema}
         selectedMetric={selectedMetric}
         metricLabel={activeMetricLabel}
+        periodLabel={
+          schema.periodKey
+            ? cleanColumnLabel(columnLabelRecord[schema.periodKey] || formatMetricLabel(schema.periodKey))
+            : undefined
+        }
         contextualTitle={contextualTitle}
         selectedPeriod={selectedPeriod}
         filteredData={filteredData.length ? filteredData : data}

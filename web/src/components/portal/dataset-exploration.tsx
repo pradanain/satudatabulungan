@@ -31,6 +31,7 @@ interface DatasetExplorationProps {
   schema: DatasetSchema;
   selectedMetric: string;
   metricLabel?: string;
+  periodLabel?: string;
   contextualTitle?: string;
   selectedPeriod: string;
   filteredData: Record<string, unknown>[];
@@ -41,6 +42,7 @@ export function DatasetExploration({
   schema,
   selectedMetric,
   metricLabel: customMetricLabel,
+  periodLabel: customPeriodLabel,
   contextualTitle,
   selectedPeriod,
   filteredData,
@@ -135,7 +137,7 @@ export function DatasetExploration({
   const rawDimKey = schema.regionNameKey?.trim() ?? "";
   const isGenericDimKey = !rawDimKey || rawDimKey.toLowerCase() === "area";
   const dimensionLabel = usePeriodAsDimension
-    ? formatMetricLabel(schema.periodKey || "Periode")
+    ? customPeriodLabel || formatMetricLabel(schema.periodKey || "Periode")
     : isRegionDimension
     ? "Wilayah"
     : isGenericDimKey

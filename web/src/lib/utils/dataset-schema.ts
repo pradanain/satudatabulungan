@@ -263,6 +263,7 @@ export function getGeoRegionName(feature: {
  */
 export function detectDatasetSchema(
   data: Record<string, unknown>[],
+  columnLabels?: Record<string, string>,
 ): DatasetSchema {
   if (!data || data.length === 0) {
     return {
@@ -282,22 +283,53 @@ export function detectDatasetSchema(
 
   const sample = data[0];
   const allKeys = Object.keys(sample);
+  const labelOf = (k: string) => columnLabels?.[k] ?? "";
 
-  // Cari kolom-kolom khusus
+  // Deteksi apakah kolom hanya berisi angka urut 1, 2, 3, ...
+  const isSequentialIndexValues = (k: string): boolean => {
+    if (data.length < 2) return false;
+    return data.every((row, idx) => {
+      const parsed = parseNumericValue(row[k]);
+      return parsed !== null && parsed === idx + 1;
+    });
+  };
+
+  // Cari kolom-kolom khusus (cek key DAN label kolom dari spreadsheet)
   const regionCodeKey =
     allKeys.find((k) => REGION_CODE_KEYS.has(k.toLowerCase())) ?? null;
-  const regionNameKey =
-    allKeys.find((k) => REGION_NAME_KEYS.has(k.toLowerCase())) ?? null;
-  const periodKey =
-    allKeys.find((k) => PERIOD_KEYS.has(k.toLowerCase())) ?? null;
-  const indicatorKey =
-    allKeys.find((k) => INDICATOR_KEYS.has(k.toLowerCase())) ?? null;
-  const valueKey =
-    allKeys.find((k) => VALUE_KEYS.has(k.toLowerCase())) ?? null;
-  const unitKey =
-    allKeys.find((k) => UNIT_KEYS.has(k.toLowerCase())) ?? null;
 
-  // Kolom numerik: semua kolom yang nilainya angka, bukan kode/periode/unit/indicator
+  const periodKey =
+    allKeys.find((k) => {
+      const lbl = labelOf(k);
+      return PERIOD_KEYS.has(k.toLowerCase()) || isYearColumnKey(k, lbl);
+    }) ?? null;
+
+  const regionNameKey =
+    allKeys.find((k) => {
+      if (k === periodKey) return false;
+      const lbl = labelOf(k);
+      if (isIndexColumnKey(k, lbl) || isYearColumnKey(k, lbl)) return false;
+      if (isSequentialIndexValues(k)) return false;
+      return REGION_NAME_KEYS.has(k.toLowerCase());
+    }) ?? null;
+
+  const indicatorKey =
+    allKeys.find((k) => {
+      const lbl = labelOf(k).toLowerCase();
+      return INDICATOR_KEYS.has(k.toLowerCase()) || INDICATOR_KEYS.has(lbl);
+    }) ?? null;
+  const valueKey =
+    allKeys.find((k) => {
+      const lbl = labelOf(k).toLowerCase();
+      return VALUE_KEYS.has(k.toLowerCase()) || VALUE_KEYS.has(lbl);
+    }) ?? null;
+  const unitKey =
+    allKeys.find((k) => {
+      const lbl = labelOf(k).toLowerCase();
+      return UNIT_KEYS.has(k.toLowerCase()) || UNIT_KEYS.has(lbl);
+    }) ?? null;
+
+  // Kolom numerik: semua kolom yang nilainya angka, bukan kode/periode/unit/indicator/index
   const excludeFromMetrics = new Set([
     ...(regionCodeKey ? [regionCodeKey] : []),
     ...(regionNameKey ? [regionNameKey] : []),
@@ -308,7 +340,9 @@ export function detectDatasetSchema(
 
   const numericKeys = allKeys.filter((k) => {
     if (excludeFromMetrics.has(k)) return false;
-    if (isYearColumnKey(k) || isIndexColumnKey(k)) return false;
+    const lbl = labelOf(k);
+    if (isYearColumnKey(k, lbl) || isIndexColumnKey(k, lbl)) return false;
+    if (isSequentialIndexValues(k)) return false;
     // Cek apakah mayoritas baris memiliki nilai numerik di kolom ini
     const sample5 = data.slice(0, Math.min(5, data.length));
     return sample5.every((row) => isNumericValue(row[k]));
