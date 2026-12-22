@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createCkanPublication, type PortalContentType } from "@/lib/services/ckan-portal-api";
+import { createCkanPublication, getOrganizations, type PortalContentType } from "@/lib/services/ckan-portal-api";
 import { createInternalPublication } from "@/lib/services/internal-store";
 import { normalizeDatasetStatus } from "@/lib/types/workflow";
 import { sanitizeRichContent, sanitizeStoredText } from "@/lib/utils/input-sanitizer";
@@ -101,8 +101,10 @@ export async function POST(request: Request) {
         ? sanitizeStoredText(payload.regulationNumber.trim())
         : undefined;
 
+    let fallbackOrgCandidate = organizationId;
     try {
       const resolvedOwnerOrgId = await resolveCkanOwnerOrgId(organizationId);
+      fallbackOrgCandidate = resolvedOwnerOrgId;
       const ckanType = mapInternalTypeToCkan(type);
 
       const newPub = await createCkanPublication(
@@ -127,15 +129,44 @@ export async function POST(request: Request) {
       });
     } catch (ckanError) {
       const msg = ckanError instanceof Error ? ckanError.message : "";
+      const lowerMsg = msg.toLowerCase();
+      console.warn("[PUB_PROCESS: CKAN_ERROR]", ckanError);
+
       const isCkanOfflineOrMissingOrg =
-        msg.includes("CKAN") ||
-        msg.toLowerCase().includes("timeout") ||
-        msg.toLowerCase().includes("abort") ||
-        msg.toLowerCase().includes("fetch") ||
+        lowerMsg.includes("tidak tersedia") ||
+        lowerMsg.includes("timeout") ||
+        lowerMsg.includes("abort") ||
+        lowerMsg.includes("fetch") ||
+        lowerMsg.includes("econnrefused") ||
+        lowerMsg.includes("enotfound") ||
+        lowerMsg.includes("(502)") ||
+        lowerMsg.includes("(503)") ||
+        lowerMsg.includes("(504)") ||
         msg.includes("tidak terdaftar di CKAN");
 
       if (!isCkanOfflineOrMissingOrg) {
         throw ckanError;
+      }
+
+      // If organizationId is a CKAN UUID, translate it to a slug/name so local-store can match it.
+      let localOrgId = organizationId;
+      try {
+        const ckanOrgs = await getOrganizations();
+        const matchedCkanOrg = ckanOrgs.find(
+          (org) =>
+            org.id === fallbackOrgCandidate ||
+            org.id === organizationId ||
+            org.slug === organizationId ||
+            org.name === organizationId,
+        );
+        if (matchedCkanOrg) {
+          localOrgId = matchedCkanOrg.slug || matchedCkanOrg.name;
+        }
+      } catch {
+        // CKAN is unreachable; fall back to the session org for produsen or the raw ID.
+        if (isProdusen && session.organizationId) {
+          localOrgId = session.organizationId;
+        }
       }
 
       const localPub = await createInternalPublication(
@@ -146,7 +177,7 @@ export async function POST(request: Request) {
           content,
           fileUrl: fileCheck.value,
           imageUrl: imageCheck.value,
-          organizationId,
+          organizationId: localOrgId,
           status: normalizedStatus,
           visibility: "public",
           publishedAt: publishedAtValue,
@@ -170,7 +201,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : "Gagal menyimpan konten ke CKAN.";
     console.error(`[PUB_PROCESS: CRITICAL ERROR] Gagal menyimpan konten ke CKAN:`, error);
-    
+
     // Add more granular error message for timeout or specific CKAN failures
     let userMsg = "Gagal menyimpan konten ke CKAN. Silakan coba lagi.";
     if (errorMsg.toLowerCase().includes("timeout") || errorMsg.toLowerCase().includes("abort")) {
@@ -178,6 +209,11 @@ export async function POST(request: Request) {
     } else if (errorMsg.toLowerCase().includes("unauthorized") || errorMsg.toLowerCase().includes("auth")) {
       userMsg = "Gagal autentikasi ke server CKAN. Pastikan API key dikonfigurasi dengan benar.";
     } else if (errorMsg.includes("CKAN")) {
+      userMsg = errorMsg;
+    } else if (
+      errorMsg.includes("Organisasi tidak ditemukan") ||
+      errorMsg.includes("Slug/Judul publikasi sudah digunakan")
+    ) {
       userMsg = errorMsg;
     }
 

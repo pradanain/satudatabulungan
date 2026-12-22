@@ -20,6 +20,21 @@ const PERIOD_KEYS = new Set([
   "tahun", "bulan", "tanggal", "periode", "semester", "triwulan", "year",
 ]);
 
+const YEAR_KEY_PATTERN = /(^|[_\s])(tahun|year|thn)([_\s]|$)/i;
+const INDEX_KEY_PATTERN = /^(no|no\.|nomor|urut|no_urut|indeks|index|id)$/i;
+
+export function isYearColumnKey(key: string, label?: string): boolean {
+  const normalizedKey = key.trim().toLowerCase();
+  const normalizedLabel = (label ?? "").trim().toLowerCase();
+  return YEAR_KEY_PATTERN.test(normalizedKey) || YEAR_KEY_PATTERN.test(normalizedLabel);
+}
+
+export function isIndexColumnKey(key: string, label?: string): boolean {
+  const normalizedKey = key.trim().toLowerCase();
+  const normalizedLabel = (label ?? "").trim().toLowerCase();
+  return INDEX_KEY_PATTERN.test(normalizedKey) || INDEX_KEY_PATTERN.test(normalizedLabel);
+}
+
 const INDICATOR_KEYS = new Set([
   "indikator", "variabel", "kategori", "komponen", "jenis", "nama_indikator",
   "indicator",
@@ -148,9 +163,37 @@ export function isAggregateRegionName(name: string): boolean {
   return false;
 }
 
+/** Parse nilai numerik dari number atau string (mendukung desimal koma Indonesia) */
+export function parseNumericValue(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return isFinite(v) ? v : null;
+  const raw = String(v).trim();
+  if (!raw || raw === "-" || raw === "–") return null;
+
+  // Handle Indonesian decimal comma (e.g. "85,9", "89,89", "1.234,56")
+  let normalized = raw.replace(/\s+/g, "");
+  if (normalized.includes(",") && normalized.includes(".")) {
+    normalized =
+      normalized.lastIndexOf(",") > normalized.lastIndexOf(".")
+        ? normalized.replace(/\./g, "").replace(",", ".")
+        : normalized.replace(/,/g, "");
+  } else if (normalized.includes(",")) {
+    normalized = normalized.replace(",", ".");
+  }
+
+  const parsed = Number(normalized);
+  return isFinite(parsed) ? parsed : null;
+}
+
 /** Format angka dengan locale Indonesia */
-export function formatNumber(value: number): string {
+export function formatNumber(value: number, fractionDigits?: number): string {
   if (!isFinite(value)) return "-";
+  if (typeof fractionDigits === "number") {
+    return value.toLocaleString("id-ID", {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
+  }
   return value.toLocaleString("id-ID");
 }
 
@@ -163,8 +206,7 @@ export function formatMetricLabel(key: string): string {
 
 /** Cek apakah nilai adalah angka */
 function isNumericValue(v: unknown): boolean {
-  if (v === null || v === undefined || v === "") return false;
-  return !isNaN(Number(v));
+  return parseNumericValue(v) !== null;
 }
 
 /** Ambil kunci kode wilayah dari baris dataset */
@@ -266,6 +308,7 @@ export function detectDatasetSchema(
 
   const numericKeys = allKeys.filter((k) => {
     if (excludeFromMetrics.has(k)) return false;
+    if (isYearColumnKey(k) || isIndexColumnKey(k)) return false;
     // Cek apakah mayoritas baris memiliki nilai numerik di kolom ini
     const sample5 = data.slice(0, Math.min(5, data.length));
     return sample5.every((row) => isNumericValue(row[k]));

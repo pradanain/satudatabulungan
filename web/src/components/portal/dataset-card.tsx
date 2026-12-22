@@ -25,9 +25,9 @@ const formatOrder: DatasetFormat[] = ["CSV", "XLSX", "JSON", "API", "PDF"];
 
 export function DatasetCard({ dataset, compact = false }: DatasetCardProps) {
   const accentColor = getTopicAccentColor(dataset.topic);
-  const orderedFormats = [...dataset.formats].sort(
-    (a, b) => formatOrder.indexOf(a) - formatOrder.indexOf(b),
-  );
+  const orderedFormats = dataset.formats
+    .filter((format) => format !== "API")
+    .sort((a, b) => formatOrder.indexOf(a) - formatOrder.indexOf(b));
   const descriptionText = getPrimaryDatasetDescription(dataset.description);
 
   return (

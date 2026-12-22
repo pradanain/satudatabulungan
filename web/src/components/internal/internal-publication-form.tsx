@@ -515,9 +515,11 @@ export function InternalPublicationForm({
         setCurrentUploadStep("Mengunggah gambar thumbnail...");
         updateProgress(imageFileObj.name, 0, 0, imageFileObj.file.size, "uploading");
 
+        const imageUploadCategory =
+          formData.type === "infographic" ? "infographic" : "news";
         const uploadRes = await uploadFileWithProgress(
           imageFileObj.file,
-          formData.type,
+          imageUploadCategory,
           (progressEvent) => {
             updateProgress(
               imageFileObj.name,

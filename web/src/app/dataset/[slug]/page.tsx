@@ -271,7 +271,12 @@ export default async function DatasetDetailPage({ params }: DatasetDetailPagePro
                     </div>
                     <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
                       <dt className="font-semibold text-[#6c6564]">Format</dt>
-                      <dd className="m-0 font-semibold">{dataset.formats.join(" | ")}</dd>
+                      <dd className="m-0 font-semibold">
+                        {(dataset.formats.filter((f) => f !== "API").length > 0
+                          ? dataset.formats.filter((f) => f !== "API")
+                          : dataset.formats
+                        ).join(" | ")}
+                      </dd>
                     </div>
                     <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
                       <dt className="font-semibold text-[#6c6564]">Pembaruan</dt>

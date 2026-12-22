@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     webpackMemoryOptimizations: true,
+    proxyClientMaxBodySize: "55mb",
   },
 };
 

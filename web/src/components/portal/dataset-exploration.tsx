@@ -9,7 +9,22 @@ import {
   formatMetricLabel,
   isAggregateRegionName,
   isBulunganDistrictName,
+  parseNumericValue,
 } from "@/lib/utils/dataset-schema";
+
+function formatCompactOrDecimal(value: number, forceDecimals = false): string {
+  if (!isFinite(value)) return "-";
+  if (Math.abs(value) >= 1000) {
+    return `${(value / 1000).toLocaleString("id-ID", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })}k`;
+  }
+  if (forceDecimals || !Number.isInteger(value)) {
+    return formatNumber(value, 2);
+  }
+  return formatNumber(value);
+}
 
 interface DatasetExplorationProps {
   data: Record<string, unknown>[];
@@ -45,14 +60,14 @@ export function DatasetExploration({
       if (!name) continue;
       if (isAggregateRegionName(name)) continue;
 
-      let value: number;
+      let value: number | null;
       if (schema.format === "long" && schema.valueKey) {
-        value = Number(row[schema.valueKey]);
+        value = parseNumericValue(row[schema.valueKey]);
       } else {
-        value = Number(row[selectedMetric]);
+        value = parseNumericValue(row[selectedMetric]);
       }
 
-      if (!isFinite(value)) continue;
+      if (value === null || !isFinite(value)) continue;
 
       const existing = map.get(name);
       if (!existing || value > existing.value) {
@@ -63,24 +78,6 @@ export function DatasetExploration({
     return [...map.values()].sort((a, b) => b.value - a.value);
   }, [filteredData, schema, selectedMetric]);
 
-  const hasData = regionValues.length > 0;
-  const total = regionValues.reduce((s, r) => s + r.value, 0);
-  const avg = hasData ? total / regionValues.length : 0;
-  const maxItem = regionValues[0];
-  const minItem = regionValues[regionValues.length - 1];
-  const maxVal = maxItem?.value ?? 1;
-  const isRegionDimension =
-    Boolean(schema.regionCodeKey) ||
-    regionValues.some((entry) => isBulunganDistrictName(entry.name));
-  const rawDimKey = schema.regionNameKey?.trim() ?? "";
-  const isGenericDimKey = !rawDimKey || rawDimKey.toLowerCase() === "area";
-  const dimensionLabel = isRegionDimension
-    ? "Wilayah"
-    : isGenericDimKey
-    ? "Kategori"
-    : formatMetricLabel(rawDimKey);
-  const topSectionTitle = `Top ${dimensionLabel}`;
-
   // Grafik batang horizontal
   const isSeries = schema.hasPeriod && data.length > 0;
 
@@ -89,16 +86,17 @@ export function DatasetExploration({
     if (!isSeries || !schema.periodKey) return [];
     const grouped = new Map<string, number[]>();
     for (const row of data) {
-      const period = String(row[schema.periodKey!] ?? "");
-      if (!period) continue;
-      let value: number;
+      const rawPeriod = String(row[schema.periodKey!] ?? "").trim();
+      const period = rawPeriod.replace(/^(\d)\.(\d{3})$/, "$1$2");
+      if (!period || period === "-") continue;
+      let value: number | null;
       if (schema.format === "long" && schema.valueKey && schema.indicatorKey) {
         if (String(row[schema.indicatorKey]) !== selectedMetric) continue;
-        value = Number(row[schema.valueKey]);
+        value = parseNumericValue(row[schema.valueKey]);
       } else {
-        value = Number(row[selectedMetric]);
+        value = parseNumericValue(row[selectedMetric]);
       }
-      if (!isFinite(value)) continue;
+      if (value === null || !isFinite(value)) continue;
       if (!grouped.has(period)) grouped.set(period, []);
       grouped.get(period)!.push(value);
     }
@@ -109,6 +107,41 @@ export function DatasetExploration({
       }))
       .sort((a, b) => a.period.localeCompare(b.period));
   }, [data, schema, selectedMetric, isSeries]);
+
+  const hasBulunganDistricts =
+    Boolean(schema.regionCodeKey) ||
+    regionValues.some((entry) => isBulunganDistrictName(entry.name));
+
+  // Jika tidak ada nama wilayah kecamatan asli dan ada tren periode, gunakan periode (mis. Tahun) sebagai dimensi utama
+  const usePeriodAsDimension = !hasBulunganDistricts && periodTrend.length > 1;
+  const insightEntries = useMemo(() => {
+    if (usePeriodAsDimension) {
+      return [...periodTrend]
+        .map((item) => ({ name: item.period, value: item.total }))
+        .sort((a, b) => b.value - a.value);
+    }
+    return regionValues;
+  }, [usePeriodAsDimension, periodTrend, regionValues]);
+
+  const hasData = insightEntries.length > 0;
+  const hasDecimalValues = insightEntries.some((entry) => !Number.isInteger(entry.value));
+  const total = insightEntries.reduce((s, r) => s + r.value, 0);
+  const avg = hasData ? total / insightEntries.length : 0;
+  const maxItem = insightEntries[0];
+  const minItem = insightEntries[insightEntries.length - 1];
+  const maxVal = maxItem?.value ?? 1;
+
+  const isRegionDimension = hasBulunganDistricts && !usePeriodAsDimension;
+  const rawDimKey = schema.regionNameKey?.trim() ?? "";
+  const isGenericDimKey = !rawDimKey || rawDimKey.toLowerCase() === "area";
+  const dimensionLabel = usePeriodAsDimension
+    ? formatMetricLabel(schema.periodKey || "Periode")
+    : isRegionDimension
+    ? "Wilayah"
+    : isGenericDimKey
+    ? "Kategori"
+    : formatMetricLabel(rawDimKey);
+  const topSectionTitle = `Top ${dimensionLabel}`;
 
   const trendMax = Math.max(...periodTrend.map((t) => t.total), 1);
 
@@ -158,9 +191,7 @@ export function DatasetExploration({
                     return (
                       <div key={item.period} className="grid justify-items-center gap-1.5">
                         <span className="text-[10px] font-semibold text-[#5d7295]">
-                          {item.total >= 1000
-                            ? `${(item.total / 1000).toFixed(1)}k`
-                            : item.total}
+                          {formatCompactOrDecimal(item.total, hasDecimalValues)}
                         </span>
                         <div className="flex h-32 items-end sm:h-40">
                           <div
@@ -218,12 +249,10 @@ export function DatasetExploration({
                 Ringkasan Insight
               </h3>
               <ul className="mt-3 grid list-none gap-2.5 p-0">
-                {maxItem && (
+                    {maxItem && (
                   <li className="flex flex-col gap-1 sm:grid sm:grid-cols-[90px_minmax(0,1fr)] sm:items-start sm:gap-3 rounded-xl border border-[#d6deea] bg-white p-3.5">
                     <strong className="font-(family-name:--font-heading) text-2xl font-semibold text-[#c32525] break-words">
-                      {maxItem.value >= 1000
-                        ? `${(maxItem.value / 1000).toFixed(1)}k`
-                        : formatNumber(maxItem.value)}
+                      {formatCompactOrDecimal(maxItem.value, hasDecimalValues)}
                     </strong>
                     <div className="min-w-0">
                       <h4 className="m-0 text-sm font-semibold">Nilai Tertinggi</h4>
@@ -234,9 +263,7 @@ export function DatasetExploration({
                 {minItem && minItem !== maxItem && (
                   <li className="flex flex-col gap-1 sm:grid sm:grid-cols-[90px_minmax(0,1fr)] sm:items-start sm:gap-3 rounded-xl border border-[#d6deea] bg-white p-3.5">
                     <strong className="font-(family-name:--font-heading) text-2xl font-semibold text-[#2f9e62] break-words">
-                      {minItem.value >= 1000
-                        ? `${(minItem.value / 1000).toFixed(1)}k`
-                        : formatNumber(minItem.value)}
+                      {formatCompactOrDecimal(minItem.value, hasDecimalValues)}
                     </strong>
                     <div className="min-w-0">
                       <h4 className="m-0 text-sm font-semibold">Nilai Terendah</h4>
@@ -246,12 +273,12 @@ export function DatasetExploration({
                 )}
                 <li className="flex flex-col gap-1 sm:grid sm:grid-cols-[90px_minmax(0,1fr)] sm:items-start sm:gap-3 rounded-xl border border-[#d6deea] bg-white p-3.5">
                   <strong className="font-(family-name:--font-heading) text-2xl font-semibold text-[#2f66d2] break-words">
-                    {avg >= 1000 ? `${(avg / 1000).toFixed(1)}k` : formatNumber(Math.round(avg))}
+                    {formatCompactOrDecimal(avg, hasDecimalValues)}
                   </strong>
                   <div className="min-w-0">
                     <h4 className="m-0 text-sm font-semibold">Rata-rata</h4>
                     <p className="mt-1 text-sm text-[#6b7280] break-words">
-                      Dari {regionValues.length} {dimensionLabel.toLowerCase()}
+                      Dari {insightEntries.length} {dimensionLabel.toLowerCase()}
                     </p>
                   </div>
                 </li>
@@ -271,12 +298,14 @@ export function DatasetExploration({
                     </tr>
                   </thead>
                   <tbody>
-                    {regionValues.slice(0, 5).map((item) => {
+                    {insightEntries.slice(0, 5).map((item) => {
                       const pct = total > 0 ? ((item.value / total) * 100).toFixed(1) : "0";
                       return (
                         <tr key={`top-${item.name}`}>
                           <td className="border-b border-[#e7edf7] py-1.5 font-medium">{item.name}</td>
-                          <td className="border-b border-[#e7edf7] py-1.5 text-right tabular-nums">{formatNumber(item.value)}</td>
+                          <td className="border-b border-[#e7edf7] py-1.5 text-right tabular-nums">
+                            {hasDecimalValues ? formatNumber(item.value, 2) : formatNumber(item.value)}
+                          </td>
                           <td className="border-b border-[#e7edf7] py-1.5 text-right tabular-nums text-[#6b7280]">{pct}%</td>
                         </tr>
                       );

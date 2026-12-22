@@ -2197,7 +2197,18 @@ export async function createInternalPublication(
   session: InternalSession
 ): Promise<InternalPublication> {
   return withInternalPortalStore(async (store) => {
-    const org = store.organizations.find((o) => o.id === input.organizationId);
+    const normalizedInputOrg = input.organizationId.trim().toLowerCase();
+    const org =
+      store.organizations.find((o) => o.id === input.organizationId) ??
+      store.organizations.find(
+        (o) =>
+          o.slug.toLowerCase() === normalizedInputOrg ||
+          o.name.toLowerCase() === normalizedInputOrg ||
+          o.shortName.toLowerCase() === normalizedInputOrg ||
+          isSameOrgId(o.id, input.organizationId) ||
+          isSameOrgId(o.slug, input.organizationId) ||
+          isSameOrgId(o.name, input.organizationId),
+      );
     if (!org) {
       throw new Error("Organisasi tidak ditemukan.");
     }
@@ -2213,6 +2224,7 @@ export async function createInternalPublication(
       ...input,
       id: `pub-${Date.now()}`,
       slug,
+      organizationId: org.id,
       organizationName: org.shortName,
       visibility: "public",
       createdByUserId: session.userId,

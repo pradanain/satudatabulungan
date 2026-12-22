@@ -28,6 +28,8 @@ import {
   formatMetricLabel,
   formatNumber,
   isBulunganDistrictName,
+  isYearColumnKey,
+  parseNumericValue,
 } from "@/lib/utils/dataset-schema";
 
 const ChoroplethMap = dynamic(
@@ -114,6 +116,26 @@ function cleanColumnLabel(label: string): string {
 
 // ─── Komponen Tabel Dinamis ───────────────────────────────────────────────────
 
+const FOOTNOTE_ROW_PATTERN = /^(sumber(\s+data)?|catatan|keterangan|ket\.?|source|note)\s*[:\-]/i;
+
+function splitDataAndSourceNotes(
+  records: Record<string, unknown>[],
+): { records: Record<string, unknown>[]; sourceNotes: string[] } {
+  const cleanRecords: Record<string, unknown>[] = [];
+  const sourceNotes: string[] = [];
+
+  for (const row of records) {
+    const firstVal = String(row.wilayah ?? "").trim();
+    if (firstVal && FOOTNOTE_ROW_PATTERN.test(firstVal)) {
+      sourceNotes.push(firstVal);
+      continue;
+    }
+    cleanRecords.push(row);
+  }
+
+  return { records: cleanRecords, sourceNotes };
+}
+
 function DynamicTable({
   data,
   schema,
@@ -124,6 +146,7 @@ function DynamicTable({
   organization,
   topic,
   lastUpdated,
+  sourceNotes = [],
 }: {
   data: Record<string, unknown>[];
   schema: ReturnType<typeof detectDatasetSchema>;
@@ -134,6 +157,7 @@ function DynamicTable({
   organization?: string;
   topic?: string;
   lastUpdated?: string;
+  sourceNotes?: string[];
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -542,11 +566,25 @@ function DynamicTable({
                     {allColumns.map((col, colIdx) => {
                       const val = row[col];
                       const isNum = isNumericCol(col);
+                      const colLabel = columnLabels.get(col) || col;
+                      const isYearCol = isYearColumnKey(col, colLabel);
+                      const numericVal = isNum ? parseNumericValue(val) : null;
+                      const hasColDecimals =
+                        isNum &&
+                        !isYearCol &&
+                        data.some((r) => {
+                          const parsed = parseNumericValue(r[col]);
+                          return parsed !== null && !Number.isInteger(parsed);
+                        });
                       const display =
                         val === null || val === undefined || val === ""
                           ? "-"
-                          : isNum && typeof val === "number"
-                          ? formatNumber(val)
+                          : isYearCol && numericVal !== null
+                          ? String(Math.round(numericVal))
+                          : isNum && numericVal !== null
+                          ? hasColDecimals
+                            ? formatNumber(numericVal, 2)
+                            : formatNumber(numericVal)
                           : String(val);
                       return (
                         <td
@@ -580,6 +618,17 @@ function DynamicTable({
             </tbody>
           </table>
         </div>
+
+        {/* Catatan kaki / Sumber data dari Excel */}
+        {sourceNotes.length > 0 && (
+          <div className="border-t border-[#eef0f5] bg-[#fafbff] px-5 py-2.5 text-xs text-[#64748b]">
+            {sourceNotes.map((note, idx) => (
+              <p key={idx} className="m-0 leading-relaxed">
+                {note}
+              </p>
+            ))}
+          </div>
+        )}
 
         {/* Pagination */}
         {totalPages > 1 && (
@@ -648,7 +697,10 @@ export function DatasetDetailClient({
       method: "POST",
     }).catch(() => {});
   }, [slug]);
-  const data = useMemo(() => previewRowsToRecords(preview), [preview]);
+  const { records: data, sourceNotes } = useMemo(
+    () => splitDataAndSourceNotes(previewRowsToRecords(preview)),
+    [preview],
+  );
   const schema = useMemo(() => detectDatasetSchema(data), [data]);
   const availableMetrics = useMemo(
     () => extractAvailableMetrics(data, schema),
@@ -766,6 +818,7 @@ export function DatasetDetailClient({
         organization={organization}
         topic={topic}
         lastUpdated={lastUpdated}
+        sourceNotes={sourceNotes}
       />
 
       {/* ── Global Controls ─────────────────────────────────── */}
@@ -911,13 +964,7 @@ export function DatasetDetailClient({
             })()}
           </div>
         </Card>
-      ) : (
-        <Card className="overflow-hidden border-[#d6ddeb] bg-white p-5">
-          <p className="m-0 text-sm text-[#9ca3af]">
-            Dataset ini belum memiliki data kecamatan yang dapat divisualisasikan secara geospasial.
-          </p>
-        </Card>
-      )}
+      ) : null}
     </div>
   );
 }
