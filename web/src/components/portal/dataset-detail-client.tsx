@@ -698,14 +698,68 @@ interface DatasetDetailClientProps {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+const KNOWN_YEAR_HEADER = /^(19|20)\d{2}$/;
+
+/**
+ * Jika parser sebelumnya salah menjadikan baris data pertama (mis. "Angkatan Kerja | 87987")
+ * sebagai header kolom, pulihkan kembali ke baris data pertama dengan header "Kategori" & "Jumlah".
+ */
+function normalizeHeaderlessPreview(preview: DatasetPreview): DatasetPreview {
+  const cols = preview.columns ?? [];
+  if (cols.length !== 2) return preview;
+
+  const firstLabel = cols[0].label.trim();
+  const secondLabel = cols[1].label.trim();
+  if (!firstLabel || !secondLabel) return preview;
+  if (KNOWN_YEAR_HEADER.test(secondLabel)) return preview;
+
+  const secondAsNumber = parseNumericValue(secondLabel);
+  if (secondAsNumber === null) return preview;
+
+  const firstKey = cols[0].key;
+  const secondKey = cols[1].key;
+  const cleanMetricKey = "jumlah";
+
+  const promotedRow = {
+    area: firstLabel,
+    total: secondAsNumber,
+    values: { [cleanMetricKey]: secondAsNumber },
+  };
+
+  const remappedRows = preview.rows.map((row) => {
+    const rawVal =
+      row.values && secondKey in row.values
+        ? row.values[secondKey]
+        : row.total;
+    const numericVal = parseNumericValue(rawVal) ?? row.total;
+    return {
+      ...row,
+      values: {
+        ...(row.values ?? {}),
+        [cleanMetricKey]: numericVal,
+      },
+    };
+  });
+
+  return {
+    ...preview,
+    columns: [
+      { key: firstKey, label: "Kategori", isNumeric: false },
+      { key: cleanMetricKey, label: "Jumlah", isNumeric: true },
+    ],
+    rows: [promotedRow, ...remappedRows],
+  };
+}
+
 export function DatasetDetailClient({ 
-  preview,
+  preview: rawPreview,
   slug,
   title,
   organization,
   topic,
   lastUpdated,
 }: DatasetDetailClientProps) {
+  const preview = useMemo(() => normalizeHeaderlessPreview(rawPreview), [rawPreview]);
   useEffect(() => {
     if (!slug) return;
     void fetch(`/api/datasets/${encodeURIComponent(slug)}/view`, {
