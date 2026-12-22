@@ -716,9 +716,8 @@ function normalizeHeaderlessPreview(preview: DatasetPreview): DatasetPreview {
   const secondAsNumber = parseNumericValue(secondLabel);
   if (secondAsNumber === null) return preview;
 
-  const firstKey = cols[0].key;
   const secondKey = cols[1].key;
-  const cleanMetricKey = "jumlah";
+  const cleanMetricKey = "nilai_utama";
 
   const promotedRow = {
     area: firstLabel,
@@ -733,9 +732,9 @@ function normalizeHeaderlessPreview(preview: DatasetPreview): DatasetPreview {
         : row.total;
     const numericVal = parseNumericValue(rawVal) ?? row.total;
     return {
-      ...row,
+      area: row.area,
+      total: numericVal,
       values: {
-        ...(row.values ?? {}),
         [cleanMetricKey]: numericVal,
       },
     };
@@ -744,7 +743,7 @@ function normalizeHeaderlessPreview(preview: DatasetPreview): DatasetPreview {
   return {
     ...preview,
     columns: [
-      { key: firstKey, label: "Kategori", isNumeric: false },
+      { key: "area", label: "Kategori", isNumeric: false },
       { key: cleanMetricKey, label: "Jumlah", isNumeric: true },
     ],
     rows: [promotedRow, ...remappedRows],
