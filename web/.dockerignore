@@ -1,0 +1,17 @@
+.next
+node_modules
+npm-debug.log*
+.next-*.log
+test-results
+playwright-report
+coverage
+.env*
+!.env.example
+README.md
+.local
+tests
+scrape.mjs
+seed.mjs
+screenshot.js
+lint-results.txt
+*.csv
