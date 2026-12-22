@@ -297,9 +297,12 @@ function DynamicTable({
     }) && data.some((r) => typeof r[key] === "number" || !isNaN(Number(r[key] ?? "x")));
   }, [data]);
 
-  // Filter baris
+  // Filter baris: tabel utama selalu menampilkan semua kategori/indikator dalam 1 tabel
   const filtered = useMemo(() => {
-    let rows = getFilteredDataset(data, schema, { selectedMetric, selectedPeriod });
+    let rows =
+      selectedPeriod && schema.periodKey
+        ? data.filter((row) => String(row[schema.periodKey!] ?? "").trim() === selectedPeriod)
+        : data;
 
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -310,7 +313,7 @@ function DynamicTable({
       );
     }
     return rows;
-  }, [data, schema, selectedMetric, selectedPeriod, search]);
+  }, [data, schema.periodKey, selectedPeriod, search]);
 
   // Urutkan baris
   const sortedAndFiltered = useMemo(() => {
