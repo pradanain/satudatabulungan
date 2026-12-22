@@ -135,7 +135,10 @@ export function DatasetExploration({
 
   const isRegionDimension = hasBulunganDistricts && !usePeriodAsDimension;
   const rawDimKey = schema.regionNameKey?.trim() ?? "";
-  const isGenericDimKey = !rawDimKey || rawDimKey.toLowerCase() === "area";
+  const isGenericDimKey =
+    !rawDimKey ||
+    rawDimKey.toLowerCase() === "area" ||
+    rawDimKey.toLowerCase() === "wilayah";
   const dimensionLabel = usePeriodAsDimension
     ? customPeriodLabel || formatMetricLabel(schema.periodKey || "Periode")
     : isRegionDimension
@@ -214,7 +217,7 @@ export function DatasetExploration({
               <div className="rounded-2xl border border-[#dce4f1] bg-[linear-gradient(180deg,#f8fbff_0%,#f3f7ff_100%)] px-2.5 py-3 sm:px-3">
                 <div className="mb-2 flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5f7398]">
                   <span>Distribusi {metricLabel}</span>
-                  <span>Per Wilayah</span>
+                  <span>Per {dimensionLabel}</span>
                 </div>
                 <div className="max-h-[380px] overflow-y-auto pr-1">
                   <div className="grid gap-2">
