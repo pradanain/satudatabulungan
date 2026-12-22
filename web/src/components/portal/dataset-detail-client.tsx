@@ -740,7 +740,7 @@ export function DatasetDetailClient({
     availableMetrics[0] ?? "",
   );
   const [selectedPeriod, setSelectedPeriod] = useState(
-    availablePeriods[availablePeriods.length - 1] ?? "",
+    schema.hasRegion ? (availablePeriods[availablePeriods.length - 1] ?? "") : "",
   );
   const [selectedAggregation, setSelectedAggregation] = useState<
     "latest" | "sum" | "average" | "min" | "max"
