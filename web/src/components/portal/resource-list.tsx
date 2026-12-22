@@ -115,14 +115,14 @@ export function ResourceList({ resources }: ResourceListProps) {
 
                 <div className="flex flex-wrap items-center gap-2 text-sm text-[#605a58] sm:ml-auto w-full sm:w-auto justify-between sm:justify-end border-t border-[#f0f2f5] pt-3 sm:border-0 sm:pt-0">
                   <div className="flex flex-wrap gap-2">
-                    <span className="rounded-full border border-[#dde5f1] bg-[#f8fbff] px-2.5 py-1 text-xs font-medium">
-                      {resource.sizeLabel}
-                    </span>
                     {resource.lastUpdated ? (
                       <span className="rounded-full border border-[#dde5f1] bg-[#f8fbff] px-2.5 py-1 text-xs font-medium">
                         {formatIndonesianDate(resource.lastUpdated)}
                       </span>
                     ) : null}
+                    <span className="rounded-full border border-[#dde5f1] bg-[#f8fbff] px-2.5 py-1 text-xs font-medium">
+                      {resource.sizeLabel}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -145,14 +145,14 @@ export function ResourceList({ resources }: ResourceListProps) {
                     {hasUrl && isDownloadable ? (
                       <Button
                         type="button"
-                        variant="secondary"
                         size="sm"
-                        className="h-9 w-9 rounded-lg p-0"
+                        className="h-9 gap-1.5 rounded-lg bg-[#9b1c20] px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#7f171a]"
                         title="Unduh berkas"
                         aria-label={`Unduh berkas ${resource.name}`}
                         onClick={() => setPendingDownload(resource)}
                       >
-                        <Download className="size-4" />
+                        <Download className="size-3.5" />
+                        <span>Unduh</span>
                       </Button>
                     ) : null}
 
