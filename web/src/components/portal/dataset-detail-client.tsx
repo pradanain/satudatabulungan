@@ -531,7 +531,9 @@ function DynamicTable({
                 <tr>
                   {allColumns.map((col, idx) => {
                     const isYearCol = isYearColumnKey(col, columnLabels.get(col) || col);
-                    const alignRight = isNumericCol(col) && !isYearCol;
+                    const isCompactTable = allColumns.length <= 2;
+                    const alignRight = isNumericCol(col) && !isYearCol && !isCompactTable;
+                    const compactWidthClass = isCompactTable && idx === 0 ? "w-36 sm:w-48" : "";
                     return (
                     <th
                       key={col}
@@ -543,7 +545,7 @@ function DynamicTable({
                             : "descending"
                           : "none"
                       }
-                      className={`group select-none border-b border-[#e2e8f3] bg-[#f5f8ff] p-0 text-xs font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${alignRight ? "text-right" : "text-left"} ${idx === 0 ? "sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
+                      className={`group select-none border-b border-[#e2e8f3] bg-[#f5f8ff] p-0 text-xs font-semibold uppercase tracking-wider text-[#4b5d80] transition hover:bg-[#e6eeff] ${compactWidthClass} ${alignRight ? "text-right" : "text-left"} ${idx === 0 ? "sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
                     >
                       <button
                         type="button"
@@ -597,10 +599,12 @@ function DynamicTable({
                             ? formatNumber(numericVal, 2)
                             : formatNumber(numericVal)
                           : String(val);
+                      const isCompactTable = allColumns.length <= 2;
+                      const alignRight = isNum && !isYearCol && !isCompactTable;
                       return (
                         <td
                           key={col}
-                          className={`border-b border-[#eef0f5] px-4 py-2.5 ${isNum && !isYearCol ? "text-right tabular-nums" : "text-left"} ${
+                          className={`border-b border-[#eef0f5] px-4 py-2.5 ${isNum ? "tabular-nums" : ""} ${alignRight ? "text-right" : "text-left"} ${
                             colIdx === 0
                               ? `sticky left-0 z-10 font-medium text-[#1e2f52] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${
                                   i % 2 === 0 ? "bg-white" : "bg-[#fafbff]"
