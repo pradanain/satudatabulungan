@@ -102,7 +102,7 @@ export default async function InternalDatasetDetailPage({
                     </div>
                   </div>
                   {hasValidUrl && (
-                    <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-[11px] shrink-0 rounded-full">
+                    <Button asChild size="sm" className="h-8 gap-1.5 rounded-lg bg-[#9b1c20] px-3 text-[11px] font-semibold text-white shrink-0 shadow-sm transition-colors hover:bg-[#7f171a]">
                       <a href={r.url} target="_blank" rel="noopener noreferrer">
                         Unduh
                       </a>

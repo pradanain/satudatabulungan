@@ -266,14 +266,14 @@ function PublicationCatalogCard({ item, view }: { item: PublicationCatalogItem; 
               {item.downloadHref && !isInfografis ? (
                 <Button
                   type="button"
-                  variant="secondary"
                   size="sm"
-                  className="h-9 w-9 rounded-lg p-0"
+                  className="h-9 gap-1.5 rounded-lg bg-[#9b1c20] px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#7f171a]"
                   aria-label={downloadLabel}
                   title={downloadLabel}
                   onClick={() => setConfirmDownloadOpen(true)}
                 >
-                  <Download className="size-4" />
+                  <Download className="size-3.5" />
+                  <span>Unduh</span>
                 </Button>
               ) : null}
             </div>

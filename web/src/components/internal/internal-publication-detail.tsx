@@ -415,7 +415,7 @@ export function InternalPublicationDetail({
                             <ExternalLink className="w-3.5 h-3.5" /> Buka PDF
                           </a>
                         </Button>
-                        <Button asChild size="sm" className="gap-1.5 h-8">
+                        <Button asChild size="sm" className="gap-1.5 h-8 bg-[#9b1c20] text-white hover:bg-[#7f171a]">
                           <a href={pub.fileUrl} download>
                             <Download className="w-3.5 h-3.5" /> Unduh
                           </a>
